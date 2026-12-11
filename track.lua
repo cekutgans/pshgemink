@@ -177,6 +177,59 @@ local function isNoisy(k)
 	return false
 end
 
+-- v3: hook FireServer/InvokeServer (client -> server)
+local hookOk = false
+local lastSend = {}
+local function logSend(self, method, ...)
+	local ok, line = pcall(function()
+		local args = { ... }
+		local parts = {}
+		for i, a in ipairs(args) do
+			parts[i] = ser(a, 0)
+		end
+		return method .. " " .. self:GetFullName() .. " | " .. table.concat(parts, " | ")
+	end)
+	if not ok or not line then
+		return
+	end
+	local now = tick()
+	if lastSend[line] and now - lastSend[line] < 2 then
+		return
+	end
+	lastSend[line] = now
+	print("[track] RemoteKirim:", line)
+end
+pcall(function()
+	if hookmetamethod and newcclosure and getnamecallmethod then
+		local old
+		old = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+			local method = getnamecallmethod()
+			if alive() and (method == "FireServer" or method == "InvokeServer") then
+				logSend(self, method, ...)
+			end
+			return old(self, ...)
+		end))
+		hookOk = true
+	end
+end)
+if not hookOk then
+	pcall(function()
+		local mt = getrawmetatable(game)
+		local old = mt.__namecall
+		setreadonly(mt, false)
+		mt.__namecall = newcclosure(function(self, ...)
+			local method = getnamecallmethod()
+			if alive() and (method == "FireServer" or method == "InvokeServer") then
+				logSend(self, method, ...)
+			end
+			return old(self, ...)
+		end)
+		setreadonly(mt, true)
+		hookOk = true
+	end)
+end
+print("[track] Hook remote kirim:", hookOk and "AKTIF" or "GAGAL")
+
 while alive() do
 	task.wait(1.5)
 	local ok, err = pcall(function()
