@@ -1,57 +1,37 @@
--- probe.lua v6 -- klik slot bibit pakai input mouse asli (VirtualInputManager).
+-- probe.lua v7 -- cari tool bibit di semua tempat + bongkar handler tombol slot.
 local plr = game:GetService("Players").LocalPlayer
-local VIM = game:GetService("VirtualInputManager")
-local GuiService = game:GetService("GuiService")
 
-local gui = plr:FindFirstChild("PlayerGui")
-local bp = gui and gui:FindFirstChild("BackpackGui")
-if not bp then
-	print("[probe] BackpackGui tidak ketemu")
-	return
-end
-
-local function findByName(root, name)
-	for _, d in ipairs(root:GetDescendants()) do
-		if d.Name == name then
-			return d
-		end
-	end
-	return nil
-end
-
-local function judulText()
-	local aksi = findByName(bp, "Aksi")
-	local j = aksi and aksi:FindFirstChild("Judul")
-	return j and j.Text or "?"
-end
-
-local function checkTool(label)
-	task.wait(1)
-	local char = plr.Character
-	local any = false
-	if char then
-		for _, ch in ipairs(char:GetChildren()) do
-			if ch:IsA("Tool") then
-				any = true
-				print("[probe]", label, "Tool di karakter:", ch.Name, "IsSeed:", tostring(ch:GetAttribute("IsSeed")), "PlantType:", tostring(ch:GetAttribute("PlantType")))
+print("[probe] === Cari Tool IsSeed di mana-mana ===")
+local roots = { plr, plr.Character, workspace }
+local foundTools = {}
+for _, root in ipairs(roots) do
+	if root then
+		local ok, desc = pcall(function()
+			return root:GetDescendants()
+		end)
+		if ok then
+			for _, d in ipairs(desc) do
+				if d:IsA("Tool") and d:GetAttribute("IsSeed") then
+					foundTools[#foundTools + 1] = d
+					print("[probe] Tool bibit:", d:GetFullName(), "PlantType:", tostring(d:GetAttribute("PlantType")), "Count:", tostring(d:GetAttribute("Count")))
+				end
 			end
 		end
 	end
-	if not any then
-		print("[probe]", label, "Tidak ada Tool di karakter | Judul Aksi:", judulText())
+end
+print("[probe] total tool bibit ketemu:", #foundTools)
+
+local gui = plr:FindFirstChild("PlayerGui")
+local bp = gui and gui:FindFirstChild("BackpackGui")
+local daftar = nil
+if bp then
+	for _, d in ipairs(bp:GetDescendants()) do
+		if d.Name == "Daftar" then
+			daftar = d
+			break
+		end
 	end
-	return any
 end
-
-local function vimClick(btn, label)
-	local pos = btn.AbsolutePosition + btn.AbsoluteSize / 2
-	print("[probe] VIM klik", label, "di", tostring(pos), "Visible:", tostring(btn.Visible), "inset:", tostring(GuiService:GetGuiInset()))
-	VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 0)
-	task.wait(0.12)
-	VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 0)
-end
-
-local daftar = findByName(bp, "Daftar")
 if not daftar then
 	print("[probe] Daftar tidak ada - buka tas kategori Bibit dulu")
 	return
@@ -71,39 +51,73 @@ for _, d in ipairs(daftar:GetDescendants()) do
 		break
 	end
 end
-print("[probe] Slot Jeruk:", slotBtn and slotBtn:GetFullName() or "TIDAK KETEMU", "| Judul sebelum:", judulText())
+print("[probe] Slot Jeruk:", slotBtn and slotBtn:GetFullName() or "TIDAK KETEMU")
 if not slotBtn then
 	return
 end
 
-vimClick(slotBtn, "slot Jeruk")
-task.wait(0.7)
-print("[probe] Judul sesudah VIM klik slot:", judulText())
-if checkTool("sesudah klik slot:") then
-	print("[probe] BERHASIL pegang via klik slot")
-	print("[probe] selesai.")
-	return
+print("[probe] === Bongkar handler tombol slot ===")
+local handlers = {}
+if getconnections then
+	for _, evName in ipairs({ "MouseButton1Click", "Activated", "MouseButton1Down", "MouseButton1Up" }) do
+		local ok, cons = pcall(function()
+			return getconnections(slotBtn[evName])
+		end)
+		if ok and cons then
+			print("[probe] Event", evName, "handler:", #cons)
+			for i, c in ipairs(cons) do
+				local fn = c.Function
+				print("[probe]  handler", i, "Function:", tostring(fn))
+				if fn then
+					handlers[#handlers + 1] = fn
+					if getupvalues then
+						local ok2, ups = pcall(getupvalues, fn)
+						if ok2 and ups then
+							for k, v in pairs(ups) do
+								if typeof(v) == "Instance" or typeof(v) == "string" then
+									print("[probe]   upvalue", tostring(k), "=", typeof(v) == "Instance" and (v.ClassName .. " " .. v:GetFullName()) or ('"' .. v .. '"'))
+								end
+							end
+						end
+					end
+					if getconstants then
+						local ok3, consts = pcall(getconstants, fn)
+						if ok3 and consts then
+							for k, v in pairs(consts) do
+								if typeof(v) == "string" then
+									print("[probe]   constant", tostring(k), "=", '"' .. v .. '"')
+								end
+							end
+						end
+					end
+				end
+			end
+		else
+			print("[probe] Event", evName, "gagal dibaca")
+		end
+	end
+else
+	print("[probe] getconnections tidak tersedia")
 end
 
--- dump tombol di panel Aksi, klik yang mirip Pegang/Pakai
-local aksi = findByName(bp, "Aksi")
-local aksiBtn = nil
-if aksi then
-	for _, d in ipairs(aksi:GetDescendants()) do
-		if d:IsA("TextButton") or d:IsA("ImageButton") then
-			local t = d:IsA("TextButton") and d.Text or ""
-			print("[probe] Tombol Aksi:", d.ClassName, d.Name, "| Text=", t, "| Visible=", tostring(d.Visible))
-			local tl = (t .. " " .. d.Name):lower()
-			if not aksiBtn and (tl:find("pegang", 1, true) or tl:find("pakai", 1, true) or tl:find("gunakan", 1, true)) then
-				aksiBtn = d
-			end
+print("[probe] === Panggil handler langsung ===")
+for i, fn in ipairs(handlers) do
+	local ok, err = pcall(fn)
+	print("[probe] handler", i, ok and "terpanggil" or ("ERROR " .. tostring(err)))
+	task.wait(0.5)
+end
+task.wait(1)
+local char = plr.Character
+local any = false
+if char then
+	for _, ch in ipairs(char:GetChildren()) do
+		if ch:IsA("Tool") then
+			any = true
+			print("[probe] Tool di karakter:", ch.Name, "IsSeed:", tostring(ch:GetAttribute("IsSeed")), "PlantType:", tostring(ch:GetAttribute("PlantType")))
 		end
 	end
 end
-if aksiBtn then
-	vimClick(aksiBtn, "tombol aksi")
-	checkTool("sesudah klik tombol aksi:")
-else
-	print("[probe] Tidak ada tombol Pegang/Pakai di panel Aksi")
+if not any then
+	print("[probe] Tidak ada Tool di karakter")
 end
 print("[probe] selesai.")
