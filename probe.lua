@@ -1,125 +1,7 @@
--- probe.lua v11 -- TANPA mouse. Bongkar slot + handler, tes invoke pegang varian argumen.
+-- probe.lua v12 -- cari remote pegang via RemoteRegistry + kandidat RemoteFunction.
 local plr = game:GetService("Players").LocalPlayer
 local RS = game:GetService("ReplicatedStorage")
-local gui = plr:FindFirstChild("PlayerGui")
-local bp = gui and gui:FindFirstChild("BackpackGui")
-if not bp then
-	print("[probe] BackpackGui tidak ketemu")
-	return
-end
 
-local function ser(v)
-	local t = typeof(v)
-	if t == "Instance" then
-		return v.ClassName .. " " .. v:GetFullName()
-	elseif t == "string" then
-		return '"' .. v .. '"'
-	elseif t == "table" then
-		local parts = {}
-		local n = 0
-		for k, val in pairs(v) do
-			n = n + 1
-			if n > 10 then
-				parts[#parts + 1] = "..."
-				break
-			end
-			parts[#parts + 1] = tostring(k) .. "=" .. ser(val)
-		end
-		return "{" .. table.concat(parts, ", ") .. "}"
-	else
-		return tostring(v)
-	end
-end
-
-local slotBtn = nil
-for _, d in ipairs(bp:GetDescendants()) do
-	if d.Name == "ToolName" and (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text:find("Bibit Jeruk", 1, true) then
-		local p = d.Parent
-		while p and p ~= bp do
-			if p:IsA("TextButton") or p:IsA("ImageButton") then
-				slotBtn = p
-				break
-			end
-			p = p.Parent
-		end
-		break
-	end
-end
-print("[probe] Slot Jeruk:", slotBtn and slotBtn:GetFullName() or "TIDAK KETEMU")
-if not slotBtn then
-	return
-end
-
-print("[probe] === Atribut slot + anaknya ===")
-local function dumpAttrs(inst, label)
-	local parts = {}
-	for k, v in pairs(inst:GetAttributes()) do
-		parts[#parts + 1] = k .. "=" .. tostring(v)
-	end
-	print("[probe]", label, inst.ClassName, inst.Name, "| Attr:", #parts > 0 and table.concat(parts, " ") or "-")
-end
-dumpAttrs(slotBtn, "slot")
-for _, ch in ipairs(slotBtn:GetDescendants()) do
-	local extra = ""
-	if ch:IsA("TextLabel") or ch:IsA("TextButton") then
-		extra = " | Text=" .. tostring(ch.Text)
-	end
-	dumpAttrs(ch, " anak")
-	if extra ~= "" then
-		print("[probe]   ", extra)
-	end
-end
-
-print("[probe] === Upvalue + constant handler klik ===")
-if getconnections then
-	for _, evName in ipairs({ "MouseButton1Click", "Activated" }) do
-		local ok, cons = pcall(function()
-			return getconnections(slotBtn[evName])
-		end)
-		if ok and cons then
-			for i, c in ipairs(cons) do
-				print("[probe] Event", evName, "handler", i)
-				local fn = c.Function
-				if fn and getupvalues then
-					local ok2, ups = pcall(getupvalues, fn)
-					if ok2 and ups then
-						for k, v in pairs(ups) do
-							print("[probe]  upvalue", tostring(k), "=", ser(v))
-						end
-					else
-						print("[probe]  upvalue gagal dibaca")
-					end
-				end
-				if fn and getconstants then
-					local ok3, consts = pcall(getconstants, fn)
-					if ok3 and consts then
-						for k, v in pairs(consts) do
-							print("[probe]  constant", tostring(k), "=", ser(v))
-						end
-					else
-						print("[probe]  constant gagal dibaca")
-					end
-				end
-			end
-		end
-	end
-end
-
-print("[probe] === Tes invoke pegang varian argumen ===")
-local remote = nil
-local folder = RS:FindFirstChild("rc52230850ffe4e93bb1e2f3ec18651aa")
-if folder then
-	remote = folder:FindFirstChild("r84bca81053b7441eb996d0558353fa92")
-end
-if not remote then
-	for _, d in ipairs(RS:GetDescendants()) do
-		if d.Name == "r84bca81053b7441eb996d0558353fa92" then
-			remote = d
-			break
-		end
-	end
-end
-print("[probe] Remote pegang:", remote and (remote.ClassName .. " " .. remote:GetFullName()) or "TIDAK KETEMU")
 local function checkTool(label)
 	task.wait(0.8)
 	local char = plr.Character
@@ -131,18 +13,109 @@ local function checkTool(label)
 			end
 		end
 	end
-	print("[probe]", label, "belum kepegang")
 	return false
 end
-if remote then
-	for _, arg in ipairs({ "bibit:Jeruk", "Jeruk", "Bibit Jeruk" }) do
-		local ok, res = pcall(function()
-			return remote:InvokeServer("pegang", arg)
+
+local function invokeTimeout(remote, ...)
+	local args = { ... }
+	local done, ok, res = false, nil, nil
+	task.spawn(function()
+		ok, res = pcall(function()
+			return remote:InvokeServer(table.unpack(args))
 		end)
-		print("[probe] Invoke pegang,", arg, "->", ok and ser(res) or ("ERROR " .. tostring(res)))
-		if checkTool("arg " .. arg .. ":") then
-			break
+		done = true
+	end)
+	local t = 0
+	while not done and t < 2 do
+		task.wait(0.1)
+		t = t + 0.1
+	end
+	if not done then
+		return false, "TIMEOUT"
+	end
+	return ok, res
+end
+
+print("[probe] === RemoteRegistry ===")
+local known = {}
+local reg = RS:FindFirstChild("RemoteRegistry")
+local getter = nil
+if reg then
+	local ok, mod = pcall(require, reg)
+	print("[probe] require RemoteRegistry:", ok and type(mod) or ("ERROR " .. tostring(mod)))
+	if ok and type(mod) == "table" then
+		for k, v in pairs(mod) do
+			if typeof(v) == "Instance" then
+				known[v] = tostring(k)
+				print("[probe] registry:", tostring(k), "=", v.ClassName, v:GetFullName())
+			else
+				print("[probe] registry key:", tostring(k), "=", type(v))
+			end
 		end
+		getter = mod.get or mod.cari
+		if getter and getupvalues then
+			local ok2, ups = pcall(getupvalues, getter)
+			if ok2 and ups then
+				for _, up in ipairs(ups) do
+					if type(up) == "table" then
+						for k, v in pairs(up) do
+							if typeof(v) == "Instance" then
+								if not known[v] then
+									known[v] = tostring(k)
+									print("[probe] registry(upvalue):", tostring(k), "=", v.ClassName, v:GetFullName())
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+else
+	print("[probe] RemoteRegistry tidak ada di RS")
+end
+
+if getter then
+	print("[probe] === Coba nama remote pegang via getter ===")
+	for _, name in ipairs({ "Pegang", "TasAksi", "Tas", "Inventory", "ItemAksi", "PegangItem", "Equip", "Hotbar", "SlotAksi", "Ambil", "Pakai" }) do
+		local ok, res = pcall(getter, name)
+		if ok and typeof(res) == "Instance" then
+			print("[probe] getter", name, "=", res.ClassName, res:GetFullName())
+			known[res] = name
+		end
+	end
+end
+
+print("[probe] === Kandidat RemoteFunction di folder rc* ===")
+local candidates = {}
+for _, ch in ipairs(RS:GetChildren()) do
+	if ch.Name:match("^rc%x+$") then
+		print("[probe] folder:", ch:GetFullName(), "anak:", #ch:GetChildren())
+		for _, d in ipairs(ch:GetChildren()) do
+			if d:IsA("RemoteFunction") then
+				print("[probe]  RF:", d.Name, known[d] and ("(registry: " .. known[d] .. ")") or "(belum dikenal)")
+				if not known[d] then
+					candidates[#candidates + 1] = d
+				end
+			end
+		end
+	end
+end
+print("[probe] kandidat belum dikenal:", #candidates)
+
+print("[probe] === Tes invoke pegang ke kandidat ===")
+local tried = 0
+for _, rf in ipairs(candidates) do
+	tried = tried + 1
+	if tried > 30 then
+		print("[probe] berhenti di 30 kandidat")
+		break
+	end
+	local ok, res = invokeTimeout(rf, "pegang", "bibit:Jeruk")
+	print("[probe] invoke", rf.Name, "->", ok and tostring(res) or ("ERROR " .. tostring(res)))
+	if checkTool(rf.Name .. ":") then
+		print("[probe] REMOTE PEGANG KETEMU:", rf:GetFullName())
+		break
 	end
 end
 print("[probe] selesai.")
