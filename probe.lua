@@ -1,33 +1,33 @@
--- probe.lua v15 -- dump isi tas + semua teks Jagung di PlayerGui. Tanpa invoke/mouse.
+-- probe.lua v16 -- dump semua teks tas saat kategori Bahan dibuka.
 local plr = game:GetService("Players").LocalPlayer
 local gui = plr:FindFirstChild("PlayerGui")
 local bp = gui and gui:FindFirstChild("BackpackGui")
+if not bp then
+	print("[probe] BackpackGui tidak ketemu")
+	return
+end
 
-print("[probe] === ToolName di tas ===")
+local function rel(inst)
+	local p = inst:GetFullName()
+	local prefix = "Players." .. plr.Name .. ".PlayerGui."
+	if p:sub(1, #prefix) == prefix then
+		return p:sub(#prefix + 1)
+	end
+	return p
+end
+
+print("[probe] === Semua teks di BackpackGui ===")
 local n = 0
-if bp then
-	for _, d in ipairs(bp:GetDescendants()) do
-		if d.Name == "ToolName" and (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text ~= "" then
+for _, d in ipairs(bp:GetDescendants()) do
+	if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text and d.Text ~= "" then
+		local r = rel(d)
+		if not r:find(".Rail.", 1, true) and not r:find("BilahKategori", 1, true) then
 			n = n + 1
-			if n <= 40 then
-				print("[probe] item:", d.Text, "|", d:GetFullName())
+			if n <= 80 then
+				print("[probe] T:", r, "|", d.Text)
 			end
 		end
 	end
 end
-print("[probe] total ToolName:", n)
-
-print("[probe] === Semua teks mengandung Jagung ===")
-local m = 0
-if gui then
-	for _, d in ipairs(gui:GetDescendants()) do
-		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text and d.Text:lower():find("jagung", 1, true) then
-			m = m + 1
-			if m <= 40 then
-				print("[probe] jagung:", d.ClassName, d.Name, "| Text=", d.Text, "|", d:GetFullName())
-			end
-		end
-	end
-end
-print("[probe] total teks jagung:", m)
+print("[probe] total teks:", n)
 print("[probe] selesai.")
