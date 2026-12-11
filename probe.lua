@@ -1,17 +1,28 @@
--- probe.lua v12 -- cari remote pegang via RemoteRegistry + kandidat RemoteFunction.
+-- probe.lua v13 -- cari remote pegang via RemoteRegistry + kandidat RemoteFunction.
 local plr = game:GetService("Players").LocalPlayer
 local RS = game:GetService("ReplicatedStorage")
 
-local function checkTool(label)
-	task.wait(0.8)
+local function heldSeed()
 	local char = plr.Character
 	if char then
 		for _, ch in ipairs(char:GetChildren()) do
 			if ch:IsA("Tool") and ch:GetAttribute("IsSeed") then
-				print("[probe]", label, "BERHASIL kepegang:", ch.Name)
-				return true
+				return tostring(ch:GetAttribute("PlantType"))
 			end
 		end
+	end
+	return nil
+end
+local targetSeed = "Jeruk"
+if heldSeed() == "Jeruk" then
+	targetSeed = "Kentang"
+end
+print("[probe] Bibit kepegang sekarang:", tostring(heldSeed()), "| target tes:", targetSeed)
+local function checkTool(label)
+	task.wait(0.8)
+	if heldSeed() == targetSeed then
+		print("[probe]", label, "BERHASIL kepegang:", targetSeed)
+		return true
 	end
 	return false
 end
@@ -111,7 +122,7 @@ for _, rf in ipairs(candidates) do
 		print("[probe] berhenti di 30 kandidat")
 		break
 	end
-	local ok, res = invokeTimeout(rf, "pegang", "bibit:Jeruk")
+	local ok, res = invokeTimeout(rf, "pegang", "bibit:" .. targetSeed)
 	print("[probe] invoke", rf.Name, "->", ok and tostring(res) or ("ERROR " .. tostring(res)))
 	if checkTool(rf.Name .. ":") then
 		print("[probe] REMOTE PEGANG KETEMU:", rf:GetFullName())
