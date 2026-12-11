@@ -1,5 +1,10 @@
--- probe.lua v9 -- semua slot Bibit Jeruk di GUI + panggil handler urut Down/Up/Click.
+-- probe.lua v10 -- klik slot bibit pakai input asli berbagai cara.
 local plr = game:GetService("Players").LocalPlayer
+local VIM = game:GetService("VirtualInputManager")
+local GuiService = game:GetService("GuiService")
+local UIS = game:GetService("UserInputService")
+local VirtualUser = game:GetService("VirtualUser")
+
 local gui = plr:FindFirstChild("PlayerGui")
 local bp = gui and gui:FindFirstChild("BackpackGui")
 if not bp then
@@ -7,25 +12,37 @@ if not bp then
 	return
 end
 
-local function visChain(inst)
-	local parts = {}
-	local p = inst
-	while p and p ~= gui do
-		if p:IsA("GuiObject") then
-			parts[#parts + 1] = p.Name .. "=" .. tostring(p.Visible)
+local slotBtn = nil
+for _, d in ipairs(bp:GetDescendants()) do
+	if d.Name == "ToolName" and (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text:find("Bibit Jeruk", 1, true) then
+		local p = d.Parent
+		while p and p ~= bp do
+			if p:IsA("TextButton") or p:IsA("ImageButton") then
+				slotBtn = p
+				break
+			end
+			p = p.Parent
 		end
-		p = p.Parent
+		break
 	end
-	return table.concat(parts, " < ")
 end
+print("[probe] Slot Jeruk:", slotBtn and slotBtn:GetFullName() or "TIDAK KETEMU")
+if not slotBtn then
+	return
+end
+local center = slotBtn.AbsolutePosition + slotBtn.AbsoluteSize / 2
+local inset = GuiService:GetGuiInset()
+print("[probe] AbsPos:", tostring(slotBtn.AbsolutePosition), "AbsSize:", tostring(slotBtn.AbsoluteSize))
+print("[probe] Center:", tostring(center), "Inset:", tostring(inset), "Visible:", tostring(slotBtn.Visible))
+print("[probe] Mouse sekarang:", tostring(UIS:GetMouseLocation()))
 
 local function checkTool(label)
-	task.wait(0.8)
+	task.wait(0.9)
 	local char = plr.Character
 	if char then
 		for _, ch in ipairs(char:GetChildren()) do
 			if ch:IsA("Tool") and ch:GetAttribute("IsSeed") then
-				print("[probe]", label, "BERHASIL tool bibit di karakter:", ch.Name)
+				print("[probe]", label, "BERHASIL kepegang:", ch.Name)
 				return true
 			end
 		end
@@ -34,50 +51,60 @@ local function checkTool(label)
 	return false
 end
 
-print("[probe] === Semua ToolName Bibit Jeruk ===")
-local slots = {}
-for _, d in ipairs(bp:GetDescendants()) do
-	if d.Name == "ToolName" and (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text:find("Bibit Jeruk", 1, true) then
-		local btn = nil
-		local p = d.Parent
-		while p and p ~= bp do
-			if p:IsA("TextButton") or p:IsA("ImageButton") then
-				btn = p
-				break
-			end
-			p = p.Parent
-		end
-		print("[probe] ToolName:", d:GetFullName(), "| Text=", d.Text)
-		print("[probe]  tombol:", btn and btn:GetFullName() or "tidak ada")
-		if btn then
-			print("[probe]  Visible chain:", visChain(btn))
-			print("[probe]  AbsPos:", tostring(btn.AbsolutePosition), "AbsSize:", tostring(btn.AbsoluteSize))
-			slots[#slots + 1] = btn
-		end
+-- Cara 1: mousemoveabs + mouse1click (fungsi executor)
+if mousemoveabs and mouse1click then
+	print("[probe] Cara 1: mousemoveabs + mouse1click di", tostring(center))
+	mousemoveabs(center.X, center.Y)
+	task.wait(0.25)
+	print("[probe] Mouse sesudah move:", tostring(UIS:GetMouseLocation()))
+	mouse1click()
+	if checkTool("Cara 1:") then
+		print("[probe] selesai.")
+		return
 	end
+else
+	print("[probe] Cara 1: mousemoveabs/mouse1click tidak tersedia")
 end
-print("[probe] total slot Jeruk:", #slots)
 
-for idx, btn in ipairs(slots) do
-	print("[probe] === Coba slot", idx, btn:GetFullName(), "===")
-	if getconnections then
-		for _, evName in ipairs({ "MouseButton1Down", "MouseButton1Up", "MouseButton1Click", "Activated" }) do
-			local ok, cons = pcall(function()
-				return getconnections(btn[evName])
-			end)
-			if ok and cons and #cons > 0 then
-				for _, c in ipairs(cons) do
-					if c.Function then
-						pcall(c.Function)
-					end
-				end
-				print("[probe] handler", evName, "dipanggil:", #cons)
-				task.wait(0.3)
-			end
-		end
-	end
-	if checkTool("slot " .. idx .. ":") then
-		break
-	end
+-- Cara 2: VIM klik di center
+print("[probe] Cara 2: VIM klik center")
+VIM:SendMouseButtonEvent(center.X, center.Y, 0, true, game, 0)
+task.wait(0.15)
+VIM:SendMouseButtonEvent(center.X, center.Y, 0, false, game, 0)
+if checkTool("Cara 2:") then
+	print("[probe] selesai.")
+	return
 end
+
+-- Cara 3: VIM klik center + inset
+local p3 = center + inset
+print("[probe] Cara 3: VIM klik center+inset di", tostring(p3))
+VIM:SendMouseButtonEvent(p3.X, p3.Y, 0, true, game, 0)
+task.wait(0.15)
+VIM:SendMouseButtonEvent(p3.X, p3.Y, 0, false, game, 0)
+if checkTool("Cara 3:") then
+	print("[probe] selesai.")
+	return
+end
+
+-- Cara 4: VirtualUser ClickButton1
+print("[probe] Cara 4: VirtualUser ClickButton1")
+local ok, err = pcall(function()
+	VirtualUser:ClickButton1(center)
+end)
+print("[probe] ClickButton1:", ok and "terkirim" or ("ERROR " .. tostring(err)))
+if checkTool("Cara 4:") then
+	print("[probe] selesai.")
+	return
+end
+
+-- Cara 5: VIM sentuh (touch)
+print("[probe] Cara 5: VIM touch di center")
+local ok5, err5 = pcall(function()
+	VIM:SendTouchEvent(1, 0, center.X, center.Y)
+	task.wait(0.15)
+	VIM:SendTouchEvent(1, 2, center.X, center.Y)
+end)
+print("[probe] SendTouchEvent:", ok5 and "terkirim" or ("ERROR " .. tostring(err5)))
+checkTool("Cara 5:")
 print("[probe] selesai.")
