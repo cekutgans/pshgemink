@@ -181,8 +181,8 @@ end
 local hookOk = false
 local lastSend = {}
 local function logSend(self, method, ...)
+	local args = { ... }
 	local ok, line = pcall(function()
-		local args = { ... }
 		local parts = {}
 		for i, a in ipairs(args) do
 			parts[i] = ser(a, 0)
