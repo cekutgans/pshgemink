@@ -223,7 +223,7 @@ if not hookOk then
 				pcall(logSend, self, method, ...)
 			end
 			return old(self, ...)
-		end)
+		end
 		setreadonly(mt, true)
 		hookOk = true
 	end)
