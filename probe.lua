@@ -1,4 +1,4 @@
--- probe.lua v2 -- tanpa hook. Dump isi GUI tas + tes pegang bibit.
+-- probe.lua v3 -- tanpa hook. Dump item tas (tanpa kategori) + tes pegang bibit.
 local plr = game:GetService("Players").LocalPlayer
 local RS = game:GetService("ReplicatedStorage")
 
@@ -38,40 +38,40 @@ local function rel(inst)
 	return p
 end
 
--- 1) dump semua teks di BackpackGui
-print("[probe] === Teks di BackpackGui (buka panel tas dulu!) ===")
 local gui = plr:FindFirstChild("PlayerGui")
 local bp = gui and gui:FindFirstChild("BackpackGui")
+
+print("[probe] === Teks item tas (panel tas dibuka!) ===")
 local shown = 0
 if bp then
 	for _, d in ipairs(bp:GetDescendants()) do
-		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text and d.Text ~= "" then
+		local r = rel(d)
+		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text and d.Text ~= "" and not r:find(".Rail.", 1, true) then
 			shown = shown + 1
-			if shown <= 60 then
-				print("[probe] T:", rel(d), "|", d.Text)
+			if shown <= 80 then
+				print("[probe] T:", r, "|", d.Text)
 			end
 		end
 	end
 else
 	print("[probe] BackpackGui tidak ketemu")
 end
-print("[probe] total teks:", shown)
+print("[probe] total teks item:", shown)
 
--- 2) frame di BackpackGui yang punya atribut
-print("[probe] === Frame beratribut di BackpackGui ===")
+print("[probe] === Frame beratribut (tanpa kategori) ===")
 local fshown = 0
 if bp then
 	for _, d in ipairs(bp:GetDescendants()) do
-		if d:IsA("GuiObject") then
-			local attrs = d:GetAttributes()
+		local r = rel(d)
+		if d:IsA("GuiObject") and not r:find(".Rail.", 1, true) then
 			local parts = {}
-			for k, v in pairs(attrs) do
+			for k, v in pairs(d:GetAttributes()) do
 				parts[#parts + 1] = k .. "=" .. tostring(v)
 			end
 			if #parts > 0 then
 				fshown = fshown + 1
-				if fshown <= 40 then
-					print("[probe] F:", rel(d), "|", table.concat(parts, " "))
+				if fshown <= 80 then
+					print("[probe] F:", r, "|", table.concat(parts, " "))
 				end
 			end
 		end
@@ -79,7 +79,6 @@ if bp then
 end
 print("[probe] total frame beratribut:", fshown)
 
--- 3) remote pegang + probe perintah + tes pegang Jagung
 local remote = nil
 local folder = RS:FindFirstChild("rc52230850ffe4e93bb1e2f3ec18651aa")
 if folder then
