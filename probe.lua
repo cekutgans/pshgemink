@@ -1,67 +1,102 @@
--- probe.lua v17 -- nama remote registry + GUI toko. Tanpa invoke beli/mouse.
+-- probe.lua v18 -- bongkar GUI toko + handler tombol beli + config bibit. Tanpa invoke beli.
 local plr = game:GetService("Players").LocalPlayer
 local RS = game:GetService("ReplicatedStorage")
 local gui = plr:FindFirstChild("PlayerGui")
 
-print("[probe] === RemoteRegistry ===")
-local reg = RS:FindFirstChild("RemoteRegistry")
-if reg then
-	local ok, mod = pcall(require, reg)
-	if ok and type(mod) == "table" then
-		local names = {}
-		for k, v in pairs(mod) do
-			if typeof(v) == "Instance" then
-				names[#names + 1] = tostring(k) .. " (" .. v.ClassName .. ")"
-			end
+print("[probe] === GUI yang mengandung Shop/Toko ===")
+local shopGuis = {}
+if gui then
+	for _, ch in ipairs(gui:GetChildren()) do
+		local n = ch.Name:lower()
+		if n:find("shop", 1, true) or n:find("toko", 1, true) or n:find("beli", 1, true) then
+			shopGuis[#shopGuis + 1] = ch
+			print("[probe] shop gui:", ch.ClassName, ch.Name, ch:IsA("ScreenGui") and ("Enabled=" .. tostring(ch.Enabled)) or "")
 		end
-		local getter = mod.get or mod.cari
-		if getter and getupvalues then
-			local ok2, ups = pcall(getupvalues, getter)
-			if ok2 and ups then
-				for _, up in ipairs(ups) do
-					if type(up) == "table" then
-						for k, v in pairs(up) do
-							if typeof(v) == "Instance" then
-								names[#names + 1] = tostring(k) .. " (" .. v.ClassName .. ")"
-							end
+	end
+end
+print("[probe] total shop gui:", #shopGuis)
+
+local function dumpHandlers(btn)
+	if not getconnections then
+		return
+	end
+	for _, ev in ipairs({ "MouseButton1Click", "Activated" }) do
+		local ok, cons = pcall(getconnections, btn[ev])
+		if ok and cons then
+			for _, con in ipairs(cons) do
+				if con.Function then
+					local okc, consts = pcall(debug.getconstants, con.Function)
+					if okc and consts then
+						local parts = {}
+						for _, c in ipairs(consts) do
+							parts[#parts + 1] = tostring(c)
+						end
+						print("[probe]   handler", ev, "constants:", table.concat(parts, " | "))
+					end
+					local oku, ups = pcall(debug.getupvalues, con.Function)
+					if oku and ups then
+						for i, up in ipairs(ups) do
+							print("[probe]   handler", ev, "upvalue", i, typeof(up), tostring(up))
 						end
 					end
 				end
 			end
 		end
-		table.sort(names)
-		for _, n in ipairs(names) do
-			print("[probe] remote:", n)
+	end
+end
+
+local shown = 0
+for _, sg in ipairs(shopGuis) do
+	print("[probe] === Isi", sg.Name, "===")
+	for _, d in ipairs(sg:GetDescendants()) do
+		if d:IsA("TextButton") or d:IsA("ImageButton") then
+			local txt = d:IsA("TextButton") and d.Text or ""
+			print("[probe] tombol:", d:GetFullName(), "| teks:", txt, "| Visible:", tostring(d.Visible))
+			shown = shown + 1
+			if shown <= 12 then
+				dumpHandlers(d)
+			end
+		elseif d:IsA("TextLabel") and d.Text ~= "" then
+			print("[probe] label:", d:GetFullName(), "|", d.Text)
 		end
-		print("[probe] total remote:", #names)
-	else
-		print("[probe] require registry gagal:", tostring(mod))
-	end
-else
-	print("[probe] RemoteRegistry tidak ada")
-end
-
-print("[probe] === GUI di PlayerGui ===")
-if gui then
-	for _, ch in ipairs(gui:GetChildren()) do
-		print("[probe] gui:", ch.ClassName, ch.Name, ch:IsA("ScreenGui") and ("Enabled=" .. tostring(ch.Enabled)) or "")
 	end
 end
 
-print("[probe] === Teks berbau toko/beli ===")
-local n = 0
-if gui then
-	for _, d in ipairs(gui:GetDescendants()) do
-		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text and d.Text ~= "" then
-			local tl = d.Text:lower()
-			if tl:find("beli", 1, true) or tl:find("toko", 1, true) or tl:find("shop", 1, true) or tl:find("harga", 1, true) then
-				n = n + 1
-				if n <= 40 then
-					print("[probe] teks:", d:GetFullName(), "|", d.Text)
+print("[probe] === Config: cari tabel shop/bibit ===")
+local function scanConfig(modName)
+	local m = RS:FindFirstChild(modName)
+	if not m then
+		print("[probe] config tidak ada:", modName)
+		return
+	end
+	local ok, cfg = pcall(require, m)
+	if not ok or type(cfg) ~= "table" then
+		print("[probe] require gagal:", modName, tostring(cfg))
+		return
+	end
+	for k, v in pairs(cfg) do
+		print("[probe] config", modName, "key:", tostring(k), type(v))
+	end
+	if type(cfg.Items) == "table" then
+		local n = 0
+		for id, item in pairs(cfg.Items) do
+			if type(item) == "table" then
+				local s = tostring(id):lower()
+				local disp = tostring(item.display or ""):lower()
+				if s:find("bibit", 1, true) or disp:find("bibit", 1, true) or item.IsSeed or item.isSeed or item.seed then
+					n = n + 1
+					if n <= 30 then
+						local parts = {}
+						for kk, vv in pairs(item) do
+							parts[#parts + 1] = tostring(kk) .. "=" .. tostring(vv)
+						end
+						print("[probe] item bibit:", tostring(id), "|", table.concat(parts, ", "))
+					end
 				end
 			end
 		end
+		print("[probe] total item bibit di Items:", n)
 	end
 end
-print("[probe] total teks toko:", n)
+scanConfig("GameConfig")
 print("[probe] selesai.")
