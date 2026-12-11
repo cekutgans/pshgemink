@@ -1,123 +1,110 @@
--- probe.lua v7 -- cari tool bibit di semua tempat + bongkar handler tombol slot.
+-- probe.lua v8 -- struktur hotbar + panel Aksi sesudah slot dipilih.
 local plr = game:GetService("Players").LocalPlayer
+local gui = plr:FindFirstChild("PlayerGui")
+local bp = gui and gui:FindFirstChild("BackpackGui")
+if not bp then
+	print("[probe] BackpackGui tidak ketemu")
+	return
+end
 
-print("[probe] === Cari Tool IsSeed di mana-mana ===")
-local roots = { plr, plr.Character, workspace }
-local foundTools = {}
-for _, root in ipairs(roots) do
-	if root then
-		local ok, desc = pcall(function()
-			return root:GetDescendants()
-		end)
-		if ok then
-			for _, d in ipairs(desc) do
-				if d:IsA("Tool") and d:GetAttribute("IsSeed") then
-					foundTools[#foundTools + 1] = d
-					print("[probe] Tool bibit:", d:GetFullName(), "PlantType:", tostring(d:GetAttribute("PlantType")), "Count:", tostring(d:GetAttribute("Count")))
-				end
+local function dumpChildren(inst, label, depth)
+	print("[probe] === " .. label .. " ===")
+	if not inst then
+		print("[probe] (tidak ada)")
+		return
+	end
+	local n = 0
+	local function rec(node, d)
+		n = n + 1
+		if n > 70 then
+			return
+		end
+		local extra = ""
+		if node:IsA("TextLabel") or node:IsA("TextButton") then
+			extra = " | Text=" .. tostring(node.Text)
+		end
+		if node:IsA("GuiObject") then
+			extra = extra .. " | Visible=" .. tostring(node.Visible)
+		end
+		local attrs = {}
+		for k, v in pairs(node:GetAttributes()) do
+			attrs[#attrs + 1] = k .. "=" .. tostring(v)
+		end
+		if #attrs > 0 then
+			extra = extra .. " | Attr: " .. table.concat(attrs, " ")
+		end
+		print("[probe] " .. string.rep("  ", d) .. node.ClassName .. " " .. node.Name .. extra)
+		if d < depth then
+			for _, ch in ipairs(node:GetChildren()) do
+				rec(ch, d + 1)
 			end
 		end
 	end
+	rec(inst, 0)
 end
-print("[probe] total tool bibit ketemu:", #foundTools)
 
-local gui = plr:FindFirstChild("PlayerGui")
-local bp = gui and gui:FindFirstChild("BackpackGui")
-local daftar = nil
-if bp then
-	for _, d in ipairs(bp:GetDescendants()) do
-		if d.Name == "Daftar" then
-			daftar = d
+local function findByName(root, name)
+	for _, d in ipairs(root:GetDescendants()) do
+		if d.Name == name then
+			return d
+		end
+	end
+	return nil
+end
+
+dumpChildren(bp, "BackpackGui (2 level)", 2)
+
+print("[probe] === Elemen berbau Hotbar ===")
+local hn = 0
+for _, d in ipairs(bp:GetDescendants()) do
+	if d.Name:lower():find("hotbar", 1, true) then
+		hn = hn + 1
+		if hn <= 40 then
+			local extra = ""
+			if d:IsA("TextLabel") or d:IsA("TextButton") then
+				extra = " | Text=" .. tostring(d.Text)
+			end
+			print("[probe] H:", d.ClassName, d:GetFullName(), extra)
+		end
+	end
+end
+print("[probe] total elemen hotbar:", hn)
+
+-- pilih slot Jeruk via handler, lalu dump panel Aksi
+local daftar = findByName(bp, "Daftar")
+local slotBtn = nil
+if daftar then
+	for _, d in ipairs(daftar:GetDescendants()) do
+		if d.Name == "ToolName" and (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text:find("Bibit Jeruk", 1, true) then
+			local p = d.Parent
+			while p and p ~= daftar do
+				if p:IsA("TextButton") or p:IsA("ImageButton") then
+					slotBtn = p
+					break
+				end
+				p = p.Parent
+			end
 			break
 		end
 	end
 end
-if not daftar then
-	print("[probe] Daftar tidak ada - buka tas kategori Bibit dulu")
-	return
-end
-
-local slotBtn = nil
-for _, d in ipairs(daftar:GetDescendants()) do
-	if d.Name == "ToolName" and (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text:find("Bibit Jeruk", 1, true) then
-		local p = d.Parent
-		while p and p ~= daftar do
-			if p:IsA("TextButton") or p:IsA("ImageButton") then
-				slotBtn = p
-				break
-			end
-			p = p.Parent
-		end
-		break
-	end
-end
 print("[probe] Slot Jeruk:", slotBtn and slotBtn:GetFullName() or "TIDAK KETEMU")
-if not slotBtn then
-	return
-end
-
-print("[probe] === Bongkar handler tombol slot ===")
-local handlers = {}
-if getconnections then
-	for _, evName in ipairs({ "MouseButton1Click", "Activated", "MouseButton1Down", "MouseButton1Up" }) do
+if slotBtn and getconnections then
+	for _, evName in ipairs({ "MouseButton1Click", "Activated" }) do
 		local ok, cons = pcall(function()
 			return getconnections(slotBtn[evName])
 		end)
 		if ok and cons then
-			print("[probe] Event", evName, "handler:", #cons)
-			for i, c in ipairs(cons) do
-				local fn = c.Function
-				print("[probe]  handler", i, "Function:", tostring(fn))
-				if fn then
-					handlers[#handlers + 1] = fn
-					if getupvalues then
-						local ok2, ups = pcall(getupvalues, fn)
-						if ok2 and ups then
-							for k, v in pairs(ups) do
-								if typeof(v) == "Instance" or typeof(v) == "string" then
-									print("[probe]   upvalue", tostring(k), "=", typeof(v) == "Instance" and (v.ClassName .. " " .. v:GetFullName()) or ('"' .. v .. '"'))
-								end
-							end
-						end
-					end
-					if getconstants then
-						local ok3, consts = pcall(getconstants, fn)
-						if ok3 and consts then
-							for k, v in pairs(consts) do
-								if typeof(v) == "string" then
-									print("[probe]   constant", tostring(k), "=", '"' .. v .. '"')
-								end
-							end
-						end
-					end
+			for _, c in ipairs(cons) do
+				if c.Function then
+					pcall(c.Function)
 				end
 			end
-		else
-			print("[probe] Event", evName, "gagal dibaca")
+			print("[probe] handler", evName, "dipanggil:", #cons)
 		end
 	end
-else
-	print("[probe] getconnections tidak tersedia")
+	task.wait(0.7)
 end
-
-print("[probe] === Panggil handler langsung ===")
-for i, fn in ipairs(handlers) do
-	local ok, err = pcall(fn)
-	print("[probe] handler", i, ok and "terpanggil" or ("ERROR " .. tostring(err)))
-	task.wait(0.5)
-end
-task.wait(1)
-local char = plr.Character
-local any = false
-if char then
-	for _, ch in ipairs(char:GetChildren()) do
-		if ch:IsA("Tool") then
-			any = true
-			print("[probe] Tool di karakter:", ch.Name, "IsSeed:", tostring(ch:GetAttribute("IsSeed")), "PlantType:", tostring(ch:GetAttribute("PlantType")))
-		end
-	end
-end
-if not any then
-	print("[probe] Tidak ada Tool di karakter")
-end
+local aksi = findByName(bp, "Aksi")
+dumpChildren(aksi, "Panel Aksi sesudah pilih slot", 3)
 print("[probe] selesai.")
