@@ -1,4 +1,4 @@
--- probe.lua -- tanpa hook, aman. Baca daftar bibit dari GUI tas + tes pegang bibit.
+-- probe.lua v2 -- tanpa hook. Dump isi GUI tas + tes pegang bibit.
 local plr = game:GetService("Players").LocalPlayer
 local RS = game:GetService("ReplicatedStorage")
 
@@ -29,23 +29,57 @@ local function ser(v, depth)
 	end
 end
 
--- 1) daftar bibit dari GUI tas
-print("[probe] === Bibit di GUI tas ===")
+local function rel(inst)
+	local p = inst:GetFullName()
+	local prefix = "Players." .. plr.Name .. ".PlayerGui."
+	if p:sub(1, #prefix) == prefix then
+		return p:sub(#prefix + 1)
+	end
+	return p
+end
+
+-- 1) dump semua teks di BackpackGui
+print("[probe] === Teks di BackpackGui (buka panel tas dulu!) ===")
 local gui = plr:FindFirstChild("PlayerGui")
-local found = 0
-if gui then
-	for _, d in ipairs(gui:GetDescendants()) do
-		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text and d.Text:lower():find("bibit", 1, true) then
-			found = found + 1
-			if found <= 30 then
-				print("[probe] GUI:", d:GetFullName(), "|", d.Text)
+local bp = gui and gui:FindFirstChild("BackpackGui")
+local shown = 0
+if bp then
+	for _, d in ipairs(bp:GetDescendants()) do
+		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text and d.Text ~= "" then
+			shown = shown + 1
+			if shown <= 60 then
+				print("[probe] T:", rel(d), "|", d.Text)
+			end
+		end
+	end
+else
+	print("[probe] BackpackGui tidak ketemu")
+end
+print("[probe] total teks:", shown)
+
+-- 2) frame di BackpackGui yang punya atribut
+print("[probe] === Frame beratribut di BackpackGui ===")
+local fshown = 0
+if bp then
+	for _, d in ipairs(bp:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			local attrs = d:GetAttributes()
+			local parts = {}
+			for k, v in pairs(attrs) do
+				parts[#parts + 1] = k .. "=" .. tostring(v)
+			end
+			if #parts > 0 then
+				fshown = fshown + 1
+				if fshown <= 40 then
+					print("[probe] F:", rel(d), "|", table.concat(parts, " "))
+				end
 			end
 		end
 	end
 end
-print("[probe] total teks bibit di GUI:", found)
+print("[probe] total frame beratribut:", fshown)
 
--- 2) cari remote pegang
+-- 3) remote pegang + probe perintah + tes pegang Jagung
 local remote = nil
 local folder = RS:FindFirstChild("rc52230850ffe4e93bb1e2f3ec18651aa")
 if folder then
@@ -63,8 +97,6 @@ print("[probe] remote pegang:", remote and (remote.ClassName .. " " .. remote:Ge
 if not remote then
 	return
 end
-
--- 3) probe perintah baca-saja (siapa tahu bisa minta daftar inventory)
 for _, cmd in ipairs({ "info", "daftar", "list", "data", "tas" }) do
 	local ok, res = pcall(function()
 		return remote:InvokeServer(cmd)
@@ -72,8 +104,6 @@ for _, cmd in ipairs({ "info", "daftar", "list", "data", "tas" }) do
 	print("[probe] Invoke", cmd, "->", ok and ser(res) or ("ERROR: " .. tostring(res)))
 	task.wait(0.3)
 end
-
--- 4) tes pegang bibit Jagung
 print("[probe] === Tes pegang bibit:Jagung ===")
 local ok, res = pcall(function()
 	return remote:InvokeServer("pegang", "bibit:Jagung")
