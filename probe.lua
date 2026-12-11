@@ -1,89 +1,83 @@
--- probe.lua v22 -- scan semua tombol cari ShopBuy + isi Plants. Output pendek.
-local plr = game:GetService("Players").LocalPlayer
+-- probe.lua v23 -- rekam argumen ShopBuy saat beli manual. Sekali pakai, habis itu rejoin.
 local RS = game:GetService("ReplicatedStorage")
-local gui = plr:FindFirstChild("PlayerGui")
 
-local seen = {}
-local hits = 0
-local function scanFn(fn, label, depth)
-	if seen[fn] or depth > 3 then
-		return
+local function resolveRemote(name)
+	local reg = RS:FindFirstChild("RemoteRegistry")
+	if not reg then
+		return nil
 	end
-	seen[fn] = true
-	local okc, consts = pcall(debug.getconstants, fn)
-	if okc and consts then
-		for _, c in ipairs(consts) do
-			if tostring(c):find("ShopBuy", 1, true) then
-				hits = hits + 1
-				local parts = {}
-				for _, cc in ipairs(consts) do
-					parts[#parts + 1] = tostring(cc)
-				end
-				print("[probe] KETEMU ShopBuy di", label)
-				print("[probe] constants:", table.concat(parts, " | "))
-				local oku, ups = pcall(debug.getupvalues, fn)
-				if oku and ups then
-					for i, up in ipairs(ups) do
-						print("[probe] upvalue", i, typeof(up), tostring(up))
-					end
-				end
-				break
-			end
+	local ok, mod = pcall(require, reg)
+	if not ok or type(mod) ~= "table" then
+		return nil
+	end
+	if typeof(mod[name]) == "Instance" then
+		return mod[name]
+	end
+	local getter = mod.get or mod.cari
+	if getter then
+		local ok2, inst = pcall(getter, name)
+		if ok2 and typeof(inst) == "Instance" then
+			return inst
 		end
-	end
-	local oku, ups = pcall(debug.getupvalues, fn)
-	if oku and ups then
-		for i, up in ipairs(ups) do
-			if type(up) == "function" then
-				scanFn(up, label .. ".up" .. i, depth + 1)
-			end
-		end
-	end
-end
-
-if gui and getconnections then
-	for _, d in ipairs(gui:GetDescendants()) do
-		if d:IsA("TextButton") or d:IsA("ImageButton") then
-			for _, ev in ipairs({ "MouseButton1Click", "Activated" }) do
-				local ok, cons = pcall(getconnections, d[ev])
-				if ok and cons then
-					for _, con in ipairs(cons) do
-						if con.Function then
-							scanFn(con.Function, d.Name, 1)
-						end
+		if getupvalues then
+			local ok3, ups = pcall(getupvalues, getter)
+			if ok3 and ups then
+				for _, up in ipairs(ups) do
+					if type(up) == "table" and typeof(up[name]) == "Instance" then
+						return up[name]
 					end
 				end
 			end
 		end
 	end
+	return nil
 end
-print("[probe] total ketemu ShopBuy:", hits)
 
-local pc = RS:FindFirstChild("PlantCatalog")
-if pc then
-	local ok, cat = pcall(require, pc)
-	if ok and type(cat) == "table" then
-		if type(cat.Plants) == "table" then
-			local names = {}
-			local sample = nil
-			for k, v in pairs(cat.Plants) do
-				names[#names + 1] = tostring(k)
-				if not sample and type(v) == "table" then
-					sample = { k, v }
+local shopBuy = resolveRemote("ShopBuy")
+print("[probe] ShopBuy:", shopBuy and shopBuy:GetFullName() or "TIDAK KETEMU")
+if not shopBuy then
+	return
+end
+
+if not hookmetamethod then
+	print("[probe] hookmetamethod tidak tersedia di executor ini")
+	return
+end
+
+local old
+old = hookmetamethod(game, "__namecall", function(self, ...)
+	local method = getnamecallmethod and getnamecallmethod() or "?"
+	if self == shopBuy then
+		local args = { ... }
+		local parts = {}
+		for i, a in ipairs(args) do
+			if type(a) == "table" then
+				local tp = {}
+				for k, v in pairs(a) do
+					tp[#tp + 1] = tostring(k) .. "=" .. tostring(v)
 				end
-			end
-			table.sort(names)
-			print("[probe] Plants:", table.concat(names, ", "))
-			if sample then
-				local parts = {}
-				for kk, vv in pairs(sample[2]) do
-					parts[#parts + 1] = tostring(kk) .. "=" .. tostring(vv)
-				end
-				print("[probe] contoh Plants." .. tostring(sample[1]) .. ":", table.concat(parts, ", "))
+				parts[#parts + 1] = "{" .. table.concat(tp, ", ") .. "}"
+			else
+				parts[#parts + 1] = typeof(a) .. ":" .. tostring(a)
 			end
 		end
-		print("[probe] NamaBibit:", type(cat.NamaBibit), tostring(cat.NamaBibit))
-		print("[probe] KataBibit:", type(cat.KataBibit), tostring(cat.KataBibit))
+		print("[probe] ShopBuy dipanggil method:", method, "| args:", table.concat(parts, " , "))
+		local res = { old(self, ...) }
+		local rp = {}
+		for i, r in ipairs(res) do
+			if type(r) == "table" then
+				local tp = {}
+				for k, v in pairs(r) do
+					tp[#tp + 1] = tostring(k) .. "=" .. tostring(v)
+				end
+				rp[#rp + 1] = "{" .. table.concat(tp, ", ") .. "}"
+			else
+				rp[#rp + 1] = typeof(r) .. ":" .. tostring(r)
+			end
+		end
+		print("[probe] ShopBuy hasil:", table.concat(rp, " , "))
+		return unpack(res)
 	end
-end
-print("[probe] selesai.")
+	return old(self, ...)
+end)
+print("[probe] perekam ShopBuy aktif. Sekarang beli manual 1 bibit di toko.")
