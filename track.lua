@@ -200,15 +200,15 @@ local function logSend(self, method, ...)
 	print("[track] RemoteKirim:", line)
 end
 pcall(function()
-	if hookmetamethod and newcclosure and getnamecallmethod then
+	if hookmetamethod and getnamecallmethod then
 		local old
-		old = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+		old = hookmetamethod(game, "__namecall", function(self, ...)
 			local method = getnamecallmethod()
 			if alive() and (method == "FireServer" or method == "InvokeServer") then
-				logSend(self, method, ...)
+				pcall(logSend, self, method, ...)
 			end
 			return old(self, ...)
-		end))
+		end)
 		hookOk = true
 	end
 end)
@@ -217,10 +217,10 @@ if not hookOk then
 		local mt = getrawmetatable(game)
 		local old = mt.__namecall
 		setreadonly(mt, false)
-		mt.__namecall = newcclosure(function(self, ...)
+		mt.__namecall = function(self, ...)
 			local method = getnamecallmethod()
 			if alive() and (method == "FireServer" or method == "InvokeServer") then
-				logSend(self, method, ...)
+				pcall(logSend, self, method, ...)
 			end
 			return old(self, ...)
 		end)
