@@ -1,123 +1,97 @@
--- probe.lua v3 -- tanpa hook. Dump item tas (tanpa kategori) + tes pegang bibit.
+-- probe.lua v4 -- struktur slot tas + tes klik slot bibit via firesignal.
 local plr = game:GetService("Players").LocalPlayer
 local RS = game:GetService("ReplicatedStorage")
 
-local function ser(v, depth)
-	depth = depth or 0
-	local t = typeof(v)
-	if t == "table" then
-		if depth >= 2 then
-			return "{...}"
-		end
-		local parts = {}
-		local n = 0
-		for k, val in pairs(v) do
-			n = n + 1
-			if n > 12 then
-				parts[#parts + 1] = "..."
-				break
-			end
-			parts[#parts + 1] = tostring(k) .. "=" .. ser(val, depth + 1)
-		end
-		return "{" .. table.concat(parts, ", ") .. "}"
-	elseif t == "Instance" then
-		return "<" .. v.ClassName .. " " .. v:GetFullName() .. ">"
-	elseif t == "string" then
-		return '"' .. v .. '"'
-	else
-		return tostring(v)
-	end
-end
-
-local function rel(inst)
-	local p = inst:GetFullName()
-	local prefix = "Players." .. plr.Name .. ".PlayerGui."
-	if p:sub(1, #prefix) == prefix then
-		return p:sub(#prefix + 1)
-	end
-	return p
-end
-
 local gui = plr:FindFirstChild("PlayerGui")
 local bp = gui and gui:FindFirstChild("BackpackGui")
-
-print("[probe] === Teks item tas (panel tas dibuka!) ===")
-local shown = 0
+local daftar = nil
 if bp then
 	for _, d in ipairs(bp:GetDescendants()) do
-		local r = rel(d)
-		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text and d.Text ~= "" and not r:find(".Rail.", 1, true) then
-			shown = shown + 1
-			if shown <= 80 then
-				print("[probe] T:", r, "|", d.Text)
-			end
-		end
-	end
-else
-	print("[probe] BackpackGui tidak ketemu")
-end
-print("[probe] total teks item:", shown)
-
-print("[probe] === Frame beratribut (tanpa kategori) ===")
-local fshown = 0
-if bp then
-	for _, d in ipairs(bp:GetDescendants()) do
-		local r = rel(d)
-		if d:IsA("GuiObject") and not r:find(".Rail.", 1, true) then
-			local parts = {}
-			for k, v in pairs(d:GetAttributes()) do
-				parts[#parts + 1] = k .. "=" .. tostring(v)
-			end
-			if #parts > 0 then
-				fshown = fshown + 1
-				if fshown <= 80 then
-					print("[probe] F:", r, "|", table.concat(parts, " "))
-				end
-			end
-		end
-	end
-end
-print("[probe] total frame beratribut:", fshown)
-
-local remote = nil
-local folder = RS:FindFirstChild("rc52230850ffe4e93bb1e2f3ec18651aa")
-if folder then
-	remote = folder:FindFirstChild("r84bca81053b7441eb996d0558353fa92")
-end
-if not remote then
-	for _, d in ipairs(RS:GetDescendants()) do
-		if d.Name == "r84bca81053b7441eb996d0558353fa92" then
-			remote = d
+		if d.Name == "Daftar" then
+			daftar = d
 			break
 		end
 	end
 end
-print("[probe] remote pegang:", remote and (remote.ClassName .. " " .. remote:GetFullName()) or "TIDAK KETEMU")
-if not remote then
+print("[probe] Daftar:", daftar and daftar:GetFullName() or "TIDAK KETEMU (buka tas kategori Bibit dulu)")
+if not daftar then
 	return
 end
-for _, cmd in ipairs({ "info", "daftar", "list", "data", "tas" }) do
-	local ok, res = pcall(function()
-		return remote:InvokeServer(cmd)
-	end)
-	print("[probe] Invoke", cmd, "->", ok and ser(res) or ("ERROR: " .. tostring(res)))
-	task.wait(0.3)
+
+local function dump(inst, depth, budget)
+	if budget.n <= 0 then
+		return
+	end
+	budget.n = budget.n - 1
+	local extra = ""
+	if inst:IsA("TextLabel") or inst:IsA("TextButton") then
+		extra = " | Text=" .. tostring(inst.Text)
+	end
+	local attrs = {}
+	for k, v in pairs(inst:GetAttributes()) do
+		attrs[#attrs + 1] = k .. "=" .. tostring(v)
+	end
+	if #attrs > 0 then
+		extra = extra .. " | Attr: " .. table.concat(attrs, " ")
+	end
+	print("[probe] " .. string.rep("  ", depth) .. inst.ClassName .. " " .. inst.Name .. extra)
+	if depth < 3 then
+		for _, ch in ipairs(inst:GetChildren()) do
+			dump(ch, depth + 1, budget)
+		end
+	end
 end
-print("[probe] === Tes pegang bibit:Jagung ===")
-local ok, res = pcall(function()
-	return remote:InvokeServer("pegang", "bibit:Jagung")
-end)
-print("[probe] pegang ->", ok and ser(res) or ("ERROR: " .. tostring(res)))
-task.wait(1)
-local char = plr.Character
-if char then
-	for _, ch in ipairs(char:GetChildren()) do
-		if ch:IsA("Tool") then
-			local attrs = {}
-			for k, v in pairs(ch:GetAttributes()) do
-				attrs[#attrs + 1] = k .. "=" .. tostring(v)
+dump(daftar, 0, { n = 80 })
+
+-- cari slot Bibit Jeruk, klik tombolnya via firesignal
+local targetBtn = nil
+for _, d in ipairs(daftar:GetDescendants()) do
+	if d.Name == "ToolName" and (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text:find("Bibit Jeruk", 1, true) then
+		local slot = d.Parent
+		print("[probe] Slot Jeruk:", slot and (slot.ClassName .. " " .. slot:GetFullName()) or "?")
+		if slot then
+			if slot:IsA("TextButton") or slot:IsA("ImageButton") then
+				targetBtn = slot
+			else
+				for _, s in ipairs(slot:GetDescendants()) do
+					if s:IsA("TextButton") or s:IsA("ImageButton") then
+						targetBtn = s
+						break
+					end
+				end
+				if not targetBtn and slot.Parent and (slot.Parent:IsA("TextButton") or slot.Parent:IsA("ImageButton")) then
+					targetBtn = slot.Parent
+				end
 			end
-			print("[probe] Tool di karakter:", ch.Name, "| Attr:", table.concat(attrs, " "))
+		end
+		break
+	end
+end
+print("[probe] Tombol slot Jeruk:", targetBtn and (targetBtn.ClassName .. " " .. targetBtn:GetFullName()) or "TIDAK KETEMU")
+if targetBtn then
+	local clicked = false
+	if firesignal then
+		local ok, err = pcall(function()
+			firesignal(targetBtn.MouseButton1Click)
+		end)
+		print("[probe] firesignal MouseButton1Click:", ok and "terkirim" or ("ERROR " .. tostring(err)))
+		clicked = ok
+	end
+	if not clicked and getconnections then
+		local ok, err = pcall(function()
+			for _, c in ipairs(getconnections(targetBtn.MouseButton1Click)) do
+				c:Fire()
+			end
+		end)
+		print("[probe] getconnections Fire:", ok and "terkirim" or ("ERROR " .. tostring(err)))
+	end
+	task.wait(1)
+	local char = plr.Character
+	if char then
+		for _, ch in ipairs(char:GetChildren()) do
+			if ch:IsA("Tool") then
+				print("[probe] Tool di karakter:", ch.Name, "IsSeed:", tostring(ch:GetAttribute("IsSeed")), "PlantType:", tostring(ch:GetAttribute("PlantType")))
+			end
 		end
 	end
 end
