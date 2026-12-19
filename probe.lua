@@ -1,15 +1,15 @@
--- probe.lua v27 -- daftar prompt tetas/panen ayam. Read-only, output pendek.
+-- probe.lua v28 -- semua prompt di dalam KandangAyam, teks apa pun. Read-only.
 local shown = 0
 for _, d in ipairs(workspace:GetDescendants()) do
 	if d:IsA("ProximityPrompt") then
-		local t = (d.ActionText .. " " .. d.ObjectText):lower()
-		if t:find("tetas", 1, true) or t:find("telur", 1, true) or t:find("ayam", 1, true) or t:find("panen", 1, true) or t:find("ambil", 1, true) then
+		local path = d:GetFullName()
+		if path:find("KandangAyam", 1, true) then
 			shown = shown + 1
-			if shown <= 20 then
-				print("[probe] prompt:", d.ActionText, "/", d.ObjectText, "| di:", d.Parent and d.Parent:GetFullName() or "?")
+			if shown <= 25 then
+				print("[probe] prompt:", d.ActionText, "/", d.ObjectText, "| enabled:", tostring(d.Enabled), "| di:", path)
 			end
 		end
 	end
 end
-print("[probe] total prompt cocok:", shown)
+print("[probe] total prompt kandang ayam:", shown)
 print("[probe] selesai.")
