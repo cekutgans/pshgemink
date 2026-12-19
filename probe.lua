@@ -1,15 +1,54 @@
--- probe.lua v28 -- semua prompt di dalam KandangAyam, teks apa pun. Read-only.
-local shown = 0
-for _, d in ipairs(workspace:GetDescendants()) do
-	if d:IsA("ProximityPrompt") then
-		local path = d:GetFullName()
-		if path:find("KandangAyam", 1, true) then
-			shown = shown + 1
-			if shown <= 25 then
-				print("[probe] prompt:", d.ActionText, "/", d.ObjectText, "| enabled:", tostring(d.Enabled), "| di:", path)
+-- probe.lua v29 -- rekam TasPegang saja saat pegang telur manual dari tas. Habis itu rejoin.
+local RS = game:GetService("ReplicatedStorage")
+
+local function resolveRemote(name)
+	local reg = RS:FindFirstChild("RemoteRegistry")
+	if not reg then
+		return nil
+	end
+	local ok, mod = pcall(require, reg)
+	if not ok or type(mod) ~= "table" then
+		return nil
+	end
+	if typeof(mod[name]) == "Instance" then
+		return mod[name]
+	end
+	local getter = mod.get or mod.cari
+	if getter then
+		local ok2, inst = pcall(getter, name)
+		if ok2 and typeof(inst) == "Instance" then
+			return inst
+		end
+		if getupvalues then
+			local ok3, ups = pcall(getupvalues, getter)
+			if ok3 and ups then
+				for _, up in ipairs(ups) do
+					if type(up) == "table" and typeof(up[name]) == "Instance" then
+						return up[name]
+					end
+				end
 			end
 		end
 	end
+	return nil
 end
-print("[probe] total prompt kandang ayam:", shown)
-print("[probe] selesai.")
+
+local target = resolveRemote("TasPegang")
+print("[probe] TasPegang:", target and target:GetFullName() or "TIDAK KETEMU")
+if not target or not hookmetamethod then
+	return
+end
+
+local old
+old = hookmetamethod(game, "__namecall", function(self, ...)
+	if self == target then
+		local method = getnamecallmethod and getnamecallmethod() or "?"
+		local parts = {}
+		for _, a in ipairs({ ... }) do
+			parts[#parts + 1] = typeof(a) .. ":" .. tostring(a)
+		end
+		print("[probe] TasPegang method:", method, "| args:", table.concat(parts, " , "))
+	end
+	return old(self, ...)
+end)
+print("[probe] perekam aktif. Sekarang pegang TELUR manual dari tas.")
