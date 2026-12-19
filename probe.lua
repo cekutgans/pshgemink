@@ -1,7 +1,6 @@
--- probe.lua v24 -- remote ayam/telur + isi AyamConfig. Read-only.
+-- probe.lua v25 -- remote ayam saja + struktur kandang ayam. Read-only, output pendek.
 local RS = game:GetService("ReplicatedStorage")
 
-print("[probe] === Remote berbau ayam/telur/ternak ===")
 local reg = RS:FindFirstChild("RemoteRegistry")
 if reg then
 	local ok, mod = pcall(require, reg)
@@ -34,33 +33,26 @@ if reg then
 			end
 		end
 		table.sort(hits)
-		for _, h in ipairs(hits) do
-			print("[probe] remote:", h)
-		end
-		print("[probe] total cocok:", #hits)
+		print("[probe] remote cocok:", table.concat(hits, ", "))
 	end
 end
 
-print("[probe] === AyamConfig ===")
-local m = RS:FindFirstChild("AyamConfig")
-if m then
-	local ok, cfg = pcall(require, m)
-	if ok and type(cfg) == "table" then
-		local function dump(t, prefix, depth)
-			for k, v in pairs(t) do
-				if type(v) == "table" and depth < 2 then
-					print("[probe]", prefix .. tostring(k), "= {tabel}")
-					dump(v, prefix .. tostring(k) .. ".", depth + 1)
-				else
-					print("[probe]", prefix .. tostring(k), "=", tostring(v))
-				end
+print("[probe] === Kandang ayam di workspace ===")
+local shown = 0
+for _, d in ipairs(workspace:GetDescendants()) do
+	if d.Name:find("KandangAyam", 1, true) and shown < 6 then
+		shown = shown + 1
+		local attrs = {}
+		for k, v in pairs(d:GetAttributes()) do
+			attrs[#attrs + 1] = k .. "=" .. tostring(v)
+		end
+		print("[probe]", d.ClassName, d:GetFullName(), "| attr:", table.concat(attrs, ", "))
+		for _, ch in ipairs(d:GetDescendants()) do
+			if ch:IsA("ProximityPrompt") then
+				print("[probe]   prompt:", ch:GetFullName(), "|", ch.ActionText, "/", ch.ObjectText)
 			end
 		end
-		dump(cfg, "", 0)
-	else
-		print("[probe] require AyamConfig gagal:", tostring(cfg))
 	end
-else
-	print("[probe] AyamConfig tidak ada")
 end
+print("[probe] total kandang ditampilkan:", shown)
 print("[probe] selesai.")
