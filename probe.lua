@@ -1,41 +1,55 @@
--- probe.lua v45 -- isi TempaConfig.Resep + Produk yang papan/asah. Read-only, pendek.
+-- probe.lua v46 -- tes OlahMulai Meja,PapanKayu,1. Dekat meja, kayu cukup.
 local RS = game:GetService("ReplicatedStorage")
-local mod = require(RS:WaitForChild("TempaConfig"))
+local remote, poll
 
-local function dump(label, t, depth)
-	if type(t) ~= "table" then
-		print("[probe]", label, "=", tostring(t))
-		return
-	end
-	for k, v in pairs(t) do
-		if type(v) == "table" and depth < 2 then
-			dump(label .. "." .. tostring(k), v, depth + 1)
-		elseif type(v) ~= "function" then
-			print("[probe]", label .. "." .. tostring(k), "=", tostring(v))
+local reg = RS:FindFirstChild("RemoteRegistry")
+if reg then
+	local ok, mod = pcall(require, reg)
+	if ok and type(mod) == "table" then
+		local getter = mod.get or mod.cari
+		if getter then
+			local ok2, r = pcall(getter, "OlahMulai")
+			if ok2 and typeof(r) == "Instance" then remote = r end
+			local ok3, p = pcall(getter, "OlahPoll")
+			if ok3 and typeof(p) == "Instance" then poll = p end
 		end
 	end
 end
 
-for _, key in ipairs({ "Resep", "Produk", "Stasiun" }) do
-	local t = mod[key]
-	print("[probe] ===", key, type(t))
-	if type(t) == "table" then
-		for k, v in pairs(t) do
-			local s = tostring(k):lower()
-			local hit = s:find("papan", 1, true) or s:find("asah", 1, true)
-			if not hit and type(v) == "table" then
-				for k2, v2 in pairs(v) do
-					local s2 = (tostring(k2) .. "=" .. tostring(v2)):lower()
-					if s2:find("papan", 1, true) or s2:find("asah", 1, true) then
-						hit = true
-						break
-					end
-				end
-			end
-			if hit then
-				dump(key .. "." .. tostring(k), v, 1)
+if not remote then
+	print("[probe] OlahMulai tidak ketemu.")
+	return
+end
+
+print("[probe] nunggu 5 detik biar cooldown lewat...")
+task.wait(5)
+
+local ok, res = pcall(function()
+	return remote:InvokeServer("Meja", "PapanKayu", 1)
+end)
+local parts = {}
+if type(res) == "table" then
+	for k, v in pairs(res) do
+		parts[#parts + 1] = tostring(k) .. "=" .. tostring(v)
+	end
+else
+	parts[1] = tostring(res)
+end
+print("[probe] Meja,PapanKayu,1 | ok:", tostring(ok), "| hasil:", table.concat(parts, ", "))
+
+if poll then
+	task.wait(1)
+	local ok2, res2 = pcall(function() return poll:InvokeServer() end)
+	local p2 = {}
+	if type(res2) == "table" then
+		for k, v in pairs(res2) do
+			if type(v) ~= "table" then
+				p2[#p2 + 1] = tostring(k) .. "=" .. tostring(v)
+			else
+				p2[#p2 + 1] = tostring(k) .. "={...}"
 			end
 		end
 	end
+	print("[probe] OlahPoll | ok:", tostring(ok2), "| hasil:", table.concat(p2, ", "))
 end
 print("[probe] selesai.")
