@@ -1,55 +1,39 @@
--- probe.lua v43 -- satu format saja: Olah,PapanKayu,1 setelah jeda. Dekat meja, kayu cukup.
+-- probe.lua v44 -- cari modul config olah/tempa di ReplicatedStorage. Read-only, pendek.
 local RS = game:GetService("ReplicatedStorage")
-local remote, poll
 
-local reg = RS:FindFirstChild("RemoteRegistry")
-if reg then
-	local ok, mod = pcall(require, reg)
-	if ok and type(mod) == "table" then
-		local getter = mod.get or mod.cari
-		if getter then
-			local ok2, r = pcall(getter, "OlahMulai")
-			if ok2 and typeof(r) == "Instance" then remote = r end
-			local ok3, p = pcall(getter, "OlahPoll")
-			if ok3 and typeof(p) == "Instance" then poll = p end
-		end
-	end
-end
-
-if not remote then
-	print("[probe] OlahMulai tidak ketemu.")
-	return
-end
-
-print("[probe] nunggu 5 detik biar cooldown lewat...")
-task.wait(5)
-
-local ok, res = pcall(function()
-	return remote:InvokeServer("Olah", "PapanKayu", 1)
-end)
-local parts = {}
-if type(res) == "table" then
-	for k, v in pairs(res) do
-		parts[#parts + 1] = tostring(k) .. "=" .. tostring(v)
-	end
-else
-	parts[1] = tostring(res)
-end
-print("[probe] Olah,PapanKayu,1 | ok:", tostring(ok), "| hasil:", table.concat(parts, ", "))
-
-if poll then
-	task.wait(1)
-	local ok2, res2 = pcall(function() return poll:InvokeServer() end)
-	local p2 = {}
-	if type(res2) == "table" then
-		for k, v in pairs(res2) do
-			if type(v) ~= "table" then
-				p2[#p2 + 1] = tostring(k) .. "=" .. tostring(v)
+for _, d in ipairs(RS:GetDescendants()) do
+	if d:IsA("ModuleScript") then
+		local n = d.Name:lower()
+		if n:find("olah", 1, true) or n:find("tempa", 1, true) or n:find("resep", 1, true)
+			or n:find("craft", 1, true) or n:find("papan", 1, true) then
+			print("[probe] modul:", d:GetFullName())
+			local ok, mod = pcall(require, d)
+			if ok and type(mod) == "table" then
+				for k, v in pairs(mod) do
+					print("[probe]   ", tostring(k), "=", type(v) == "table" and "{...}" or tostring(v))
+				end
 			else
-				p2[#p2 + 1] = tostring(k) .. "={...}"
+				print("[probe]    require gagal / bukan tabel:", tostring(mod))
 			end
 		end
 	end
-	print("[probe] OlahPoll | ok:", tostring(ok2), "| hasil:", table.concat(p2, ", "))
+end
+
+local gc = RS:FindFirstChild("GameConfig")
+if gc then
+	local ok, cfg = pcall(require, gc)
+	if ok and type(cfg) == "table" then
+		for k, v in pairs(cfg) do
+			local n = tostring(k):lower()
+			if n:find("olah", 1, true) or n:find("tempa", 1, true) or n:find("resep", 1, true) then
+				print("[probe] GameConfig kunci:", tostring(k), "=", type(v))
+				if type(v) == "table" then
+					for k2, v2 in pairs(v) do
+						print("[probe]   ", tostring(k2), "=", type(v2) == "table" and "{...}" or tostring(v2))
+					end
+				end
+			end
+		end
+	end
 end
 print("[probe] selesai.")
