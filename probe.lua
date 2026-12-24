@@ -1,74 +1,49 @@
--- probe.lua v37 -- item papan/asah di GameConfig + remote & prompt olah. Read-only, pendek.
+-- probe.lua v38 -- recorder OlahMulai: catat format olah manual. Pass-through.
 local RS = game:GetService("ReplicatedStorage")
-
-local gc = RS:FindFirstChild("GameConfig")
-if gc then
-	local ok, cfg = pcall(require, gc)
-	if ok and type(cfg) == "table" and type(cfg.Items) == "table" then
-		for id, item in pairs(cfg.Items) do
-			local s = (tostring(id) .. " " .. tostring(type(item) == "table" and (item.nama or item.name or item.label) or item)):lower()
-			if s:find("papan", 1, true) or s:find("asah", 1, true) or s:find("kayu", 1, true) or s:find("batu", 1, true) then
-				local parts = {}
-				if type(item) == "table" then
-					for k, v in pairs(item) do
-						if type(v) ~= "table" and type(v) ~= "function" then
-							parts[#parts + 1] = tostring(k) .. "=" .. tostring(v)
-						end
-					end
-				end
-				print("[probe] item", tostring(id), ":", table.concat(parts, ", "))
-			end
-		end
-	end
-end
+local remote
 
 local reg = RS:FindFirstChild("RemoteRegistry")
 if reg then
 	local ok, mod = pcall(require, reg)
 	if ok and type(mod) == "table" then
-		local names = {}
-		local function collect(t)
-			for k, v in pairs(t) do
-				if typeof(v) == "Instance" then
-					names[tostring(k)] = v.ClassName
-				end
-			end
-		end
-		collect(mod)
 		local getter = mod.get or mod.cari
-		if getter and getupvalues then
-			local ok2, ups = pcall(getupvalues, getter)
-			if ok2 and ups then
-				for _, up in ipairs(ups) do
-					if type(up) == "table" then
-						collect(up)
-					end
-				end
+		if getter then
+			local ok2, r = pcall(getter, "OlahMulai")
+			if ok2 and typeof(r) == "Instance" then
+				remote = r
 			end
 		end
-		local hits = {}
-		for name, class in pairs(names) do
-			local n = name:lower()
-			if n:find("olah", 1, true) or n:find("papan", 1, true) or n:find("asah", 1, true) or n:find("gergaji", 1, true) then
-				hits[#hits + 1] = name .. " (" .. class .. ")"
-			end
-		end
-		table.sort(hits)
-		print("[probe] remote cocok:", table.concat(hits, ", "))
 	end
 end
 
-local shown = 0
-for _, d in ipairs(workspace:GetDescendants()) do
-	if d:IsA("ProximityPrompt") then
-		local t = (d.ActionText .. " " .. d.ObjectText):lower()
-		if t:find("olah", 1, true) or t:find("papan", 1, true) or t:find("asah", 1, true) or t:find("gergaji", 1, true) then
-			shown = shown + 1
-			if shown <= 15 then
-				print("[probe] prompt:", d.ActionText, "/", d.ObjectText, "| di:", d:GetFullName())
+if not remote then
+	print("[probe] Remote OlahMulai tidak ketemu.")
+	return
+end
+
+print("[probe] OlahMulai:", remote:GetFullName())
+print("[probe] Recorder aktif. Sekarang olah papan kayu manual, lalu batu asah manual.")
+
+local oldNamecall
+oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+	local method = getnamecallmethod()
+	if self == remote and method == "InvokeServer" then
+		local args = { ... }
+		local parts = {}
+		for i, a in ipairs(args) do
+			parts[i] = typeof(a) .. ":" .. tostring(a)
+		end
+		local result = oldNamecall(self, ...)
+		local rparts = {}
+		if type(result) == "table" then
+			for k, v in pairs(result) do
+				rparts[#rparts + 1] = tostring(k) .. "=" .. tostring(v)
 			end
 		end
+		print("[probe] OlahMulai args:", table.concat(parts, ", "), "| hasil:", table.concat(rparts, ", "))
+		return result
 	end
-end
-print("[probe] total prompt cocok:", shown)
-print("[probe] selesai.")
+	return oldNamecall(self, ...)
+end)
+
+print("[probe] Selesai pasang recorder. Habis olah, screenshot, lalu rejoin biar recorder bersih.")
