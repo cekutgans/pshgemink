@@ -1,6 +1,6 @@
--- probe.lua v49 -- recorder TempaAksi, bongkar isi tabel argumen. Pass-through.
+-- probe.lua v50 -- dengar TempaState + antre 1 papan, lihat status antrean. Dekat meja.
 local RS = game:GetService("ReplicatedStorage")
-local remote
+local aksi, state
 
 local reg = RS:FindFirstChild("RemoteRegistry")
 if reg then
@@ -9,16 +9,11 @@ if reg then
 		local getter = mod.get or mod.cari
 		if getter then
 			local ok2, r = pcall(getter, "TempaAksi")
-			if ok2 and typeof(r) == "Instance" then
-				remote = r
-			end
+			if ok2 and typeof(r) == "Instance" then aksi = r end
+			local ok3, s = pcall(getter, "TempaState")
+			if ok3 and typeof(s) == "Instance" then state = s end
 		end
 	end
-end
-
-if not remote then
-	print("[probe] Remote TempaAksi tidak ketemu.")
-	return
 end
 
 local function dump(label, t, depth)
@@ -35,21 +30,25 @@ local function dump(label, t, depth)
 	end
 end
 
-print("[probe] Recorder TempaAksi aktif. Olah papan manual, lalu batu manual.")
-
-local oldNamecall
-oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
-	local method = getnamecallmethod()
-	if self == remote and method == "InvokeServer" then
+if state and state:IsA("RemoteEvent") then
+	state.OnClientEvent:Connect(function(...)
 		local args = { ... }
 		for i, a in ipairs(args) do
-			dump("arg" .. i, a, 0)
+			dump("state" .. i, a, 0)
 		end
-		local result = oldNamecall(self, ...)
-		dump("hasil", result, 0)
-		return result
-	end
-	return oldNamecall(self, ...)
-end)
+	end)
+	print("[probe] dengerin TempaState...")
+else
+	print("[probe] TempaState bukan RemoteEvent:", tostring(state))
+end
 
-print("[probe] Selesai pasang recorder. Habis olah, screenshot, lalu rejoin.")
+if aksi then
+	task.wait(1)
+	local ok, res = pcall(function()
+		return aksi:InvokeServer({ aksi = "antre", jumlah = 1, resep = "PapanKayu" })
+	end)
+	print("[probe] antre ok:", tostring(ok))
+	dump("hasil", res, 0)
+end
+
+print("[probe] tunggu antrean jalan, screenshot pas ada state baru / pas selesai.")
