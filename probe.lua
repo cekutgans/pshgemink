@@ -1,63 +1,65 @@
--- probe.lua v41 -- handler tombol TempaGui/PengolahanGui. Read-only, pendek.
-local player = game:GetService("Players").LocalPlayer
-local gui = player:WaitForChild("PlayerGui")
+-- probe.lua v42 -- tes format OlahMulai papan. Berdiri dekat meja, bahan kayu siap.
+local RS = game:GetService("ReplicatedStorage")
+local remote, poll
 
-local function consts(fn)
-	local out = {}
-	if getconstants then
-		local ok, cs = pcall(getconstants, fn)
-		if ok and cs then
-			for _, c in ipairs(cs) do
-				if type(c) == "string" and c ~= "" then
-					out[#out + 1] = c
-				end
-			end
+local reg = RS:FindFirstChild("RemoteRegistry")
+if reg then
+	local ok, mod = pcall(require, reg)
+	if ok and type(mod) == "table" then
+		local getter = mod.get or mod.cari
+		if getter then
+			local ok2, r = pcall(getter, "OlahMulai")
+			if ok2 and typeof(r) == "Instance" then remote = r end
+			local ok3, p = pcall(getter, "OlahPoll")
+			if ok3 and typeof(p) == "Instance" then poll = p end
 		end
 	end
-	return out
 end
 
-local function ups(fn)
-	local out = {}
-	if getupvalues then
-		local ok, us = pcall(getupvalues, fn)
-		if ok and us then
-			for _, u in ipairs(us) do
-				if type(u) == "string" and u ~= "" then
-					out[#out + 1] = u
-				end
-			end
-		end
-	end
-	return out
+if not remote then
+	print("[probe] OlahMulai tidak ketemu.")
+	return
 end
 
-for _, guiName in ipairs({ "TempaGui", "PengolahanGui" }) do
-	local root = gui:FindFirstChild(guiName)
-	if root then
-		print("[probe] GUI:", guiName)
-		for _, d in ipairs(root:GetDescendants()) do
-			if d:IsA("GuiButton") then
-				local label = d:IsA("TextButton") and d.Text or ""
-				local nama = d:FindFirstChild("Nama")
-				local namaText = nama and nama:IsA("TextLabel") and nama.Text or ""
-				if getconnections then
-					for _, signal in ipairs({ d.MouseButton1Click, d.Activated }) do
-						local ok, conns = pcall(getconnections, signal)
-						if ok and conns then
-							for _, conn in ipairs(conns) do
-								local fn = conn.Function
-								if fn then
-									print("[probe] tombol", d.Name, "| teks:", label, namaText,
-										"| konstanta:", table.concat(consts(fn), ", "),
-										"| upvalue:", table.concat(ups(fn), ", "))
-								end
-							end
-						end
-					end
-				end
+local function show(label, ...)
+	local args = { ... }
+	local ok, res = pcall(function()
+		return remote:InvokeServer(table.unpack(args))
+	end)
+	local parts = {}
+	if type(res) == "table" then
+		for k, v in pairs(res) do
+			parts[#parts + 1] = tostring(k) .. "=" .. tostring(v)
+		end
+	else
+		parts[1] = tostring(res)
+	end
+	print("[probe]", label, "| ok:", tostring(ok), "| hasil:", table.concat(parts, ", "))
+	return ok and type(res) == "table" and res.ok
+end
+
+if poll then
+	local ok, res = pcall(function() return poll:InvokeServer() end)
+	local parts = {}
+	if type(res) == "table" then
+		for k, v in pairs(res) do
+			if type(v) ~= "table" then
+				parts[#parts + 1] = tostring(k) .. "=" .. tostring(v)
 			end
 		end
 	end
+	print("[probe] OlahPoll ok:", tostring(ok), "| hasil:", table.concat(parts, ", "))
+end
+
+if show("PapanKayu,1", "PapanKayu", 1) then
+	print("[probe] format ketemu: PapanKayu,1")
+elseif show("Olah,PapanKayu", "Olah", "PapanKayu") then
+	print("[probe] format ketemu: Olah,PapanKayu")
+elseif show("Olah,PapanKayu,1", "Olah", "PapanKayu", 1) then
+	print("[probe] format ketemu: Olah,PapanKayu,1")
+elseif show("PapanKayu", "PapanKayu") then
+	print("[probe] format ketemu: PapanKayu")
+else
+	print("[probe] semua format ditolak, screenshot hasilnya.")
 end
 print("[probe] selesai.")
