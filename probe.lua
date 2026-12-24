@@ -1,4 +1,4 @@
--- probe.lua v48 -- recorder TempaAksi: catat olah papan/batu manual. Pass-through.
+-- probe.lua v49 -- recorder TempaAksi, bongkar isi tabel argumen. Pass-through.
 local RS = game:GetService("ReplicatedStorage")
 local remote
 
@@ -21,31 +21,35 @@ if not remote then
 	return
 end
 
-print("[probe] TempaAksi:", remote:GetFullName())
-print("[probe] Recorder aktif. Sekarang olah papan kayu manual, lalu batu asah manual.")
+local function dump(label, t, depth)
+	if type(t) ~= "table" then
+		print("[probe]", label, "=", typeof(t) .. ":" .. tostring(t))
+		return
+	end
+	for k, v in pairs(t) do
+		if type(v) == "table" and depth < 2 then
+			dump(label .. "." .. tostring(k), v, depth + 1)
+		else
+			print("[probe]", label .. "." .. tostring(k), "=", typeof(v) .. ":" .. tostring(v))
+		end
+	end
+end
+
+print("[probe] Recorder TempaAksi aktif. Olah papan manual, lalu batu manual.")
 
 local oldNamecall
 oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
 	local method = getnamecallmethod()
 	if self == remote and method == "InvokeServer" then
 		local args = { ... }
-		local parts = {}
 		for i, a in ipairs(args) do
-			parts[i] = typeof(a) .. ":" .. tostring(a)
+			dump("arg" .. i, a, 0)
 		end
 		local result = oldNamecall(self, ...)
-		local rparts = {}
-		if type(result) == "table" then
-			for k, v in pairs(result) do
-				if type(v) ~= "table" then
-					rparts[#rparts + 1] = tostring(k) .. "=" .. tostring(v)
-				end
-			end
-		end
-		print("[probe] TempaAksi args:", table.concat(parts, ", "), "| hasil:", table.concat(rparts, ", "))
+		dump("hasil", result, 0)
 		return result
 	end
 	return oldNamecall(self, ...)
 end)
 
-print("[probe] Selesai pasang recorder. Habis olah, screenshot, lalu rejoin biar recorder bersih.")
+print("[probe] Selesai pasang recorder. Habis olah, screenshot, lalu rejoin.")
