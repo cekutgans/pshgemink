@@ -1,6 +1,6 @@
--- probe.lua v50 -- dengar TempaState + antre 1 papan, lihat status antrean. Dekat meja.
+-- probe.lua v51 -- isi antrian.Meja dari TempaState. Read-only, pendek.
 local RS = game:GetService("ReplicatedStorage")
-local aksi, state
+local state
 
 local reg = RS:FindFirstChild("RemoteRegistry")
 if reg then
@@ -8,8 +8,6 @@ if reg then
 	if ok and type(mod) == "table" then
 		local getter = mod.get or mod.cari
 		if getter then
-			local ok2, r = pcall(getter, "TempaAksi")
-			if ok2 and typeof(r) == "Instance" then aksi = r end
 			local ok3, s = pcall(getter, "TempaState")
 			if ok3 and typeof(s) == "Instance" then state = s end
 		end
@@ -22,7 +20,7 @@ local function dump(label, t, depth)
 		return
 	end
 	for k, v in pairs(t) do
-		if type(v) == "table" and depth < 2 then
+		if type(v) == "table" and depth < 3 then
 			dump(label .. "." .. tostring(k), v, depth + 1)
 		else
 			print("[probe]", label .. "." .. tostring(k), "=", typeof(v) .. ":" .. tostring(v))
@@ -31,24 +29,17 @@ local function dump(label, t, depth)
 end
 
 if state and state:IsA("RemoteEvent") then
-	state.OnClientEvent:Connect(function(...)
-		local args = { ... }
-		for i, a in ipairs(args) do
-			dump("state" .. i, a, 0)
+	state.OnClientEvent:Connect(function(s)
+		if type(s) == "table" then
+			print("[probe] now:", tostring(s.now), "| slot.Meja:", tostring(type(s.slot) == "table" and s.slot.Meja))
+			if type(s.antrian) == "table" then
+				dump("antrian", s.antrian, 0)
+			else
+				print("[probe] antrian kosong / bukan tabel")
+			end
 		end
 	end)
-	print("[probe] dengerin TempaState...")
+	print("[probe] dengerin TempaState, buka menu tempa atau antre 1 biar state terkirim.")
 else
 	print("[probe] TempaState bukan RemoteEvent:", tostring(state))
 end
-
-if aksi then
-	task.wait(1)
-	local ok, res = pcall(function()
-		return aksi:InvokeServer({ aksi = "antre", jumlah = 1, resep = "PapanKayu" })
-	end)
-	print("[probe] antre ok:", tostring(ok))
-	dump("hasil", res, 0)
-end
-
-print("[probe] tunggu antrean jalan, screenshot pas ada state baru / pas selesai.")
