@@ -1,4 +1,4 @@
--- probe.lua v42 -- tes format OlahMulai papan. Berdiri dekat meja, bahan kayu siap.
+-- probe.lua v43 -- satu format saja: Olah,PapanKayu,1 setelah jeda. Dekat meja, kayu cukup.
 local RS = game:GetService("ReplicatedStorage")
 local remote, poll
 
@@ -21,45 +21,35 @@ if not remote then
 	return
 end
 
-local function show(label, ...)
-	local args = { ... }
-	local ok, res = pcall(function()
-		return remote:InvokeServer(table.unpack(args))
-	end)
-	local parts = {}
-	if type(res) == "table" then
-		for k, v in pairs(res) do
-			parts[#parts + 1] = tostring(k) .. "=" .. tostring(v)
-		end
-	else
-		parts[1] = tostring(res)
+print("[probe] nunggu 5 detik biar cooldown lewat...")
+task.wait(5)
+
+local ok, res = pcall(function()
+	return remote:InvokeServer("Olah", "PapanKayu", 1)
+end)
+local parts = {}
+if type(res) == "table" then
+	for k, v in pairs(res) do
+		parts[#parts + 1] = tostring(k) .. "=" .. tostring(v)
 	end
-	print("[probe]", label, "| ok:", tostring(ok), "| hasil:", table.concat(parts, ", "))
-	return ok and type(res) == "table" and res.ok
+else
+	parts[1] = tostring(res)
 end
+print("[probe] Olah,PapanKayu,1 | ok:", tostring(ok), "| hasil:", table.concat(parts, ", "))
 
 if poll then
-	local ok, res = pcall(function() return poll:InvokeServer() end)
-	local parts = {}
-	if type(res) == "table" then
-		for k, v in pairs(res) do
+	task.wait(1)
+	local ok2, res2 = pcall(function() return poll:InvokeServer() end)
+	local p2 = {}
+	if type(res2) == "table" then
+		for k, v in pairs(res2) do
 			if type(v) ~= "table" then
-				parts[#parts + 1] = tostring(k) .. "=" .. tostring(v)
+				p2[#p2 + 1] = tostring(k) .. "=" .. tostring(v)
+			else
+				p2[#p2 + 1] = tostring(k) .. "={...}"
 			end
 		end
 	end
-	print("[probe] OlahPoll ok:", tostring(ok), "| hasil:", table.concat(parts, ", "))
-end
-
-if show("PapanKayu,1", "PapanKayu", 1) then
-	print("[probe] format ketemu: PapanKayu,1")
-elseif show("Olah,PapanKayu", "Olah", "PapanKayu") then
-	print("[probe] format ketemu: Olah,PapanKayu")
-elseif show("Olah,PapanKayu,1", "Olah", "PapanKayu", 1) then
-	print("[probe] format ketemu: Olah,PapanKayu,1")
-elseif show("PapanKayu", "PapanKayu") then
-	print("[probe] format ketemu: PapanKayu")
-else
-	print("[probe] semua format ditolak, screenshot hasilnya.")
+	print("[probe] OlahPoll | ok:", tostring(ok2), "| hasil:", table.concat(p2, ", "))
 end
 print("[probe] selesai.")
