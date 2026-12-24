@@ -1,37 +1,39 @@
--- probe.lua v44 -- cari modul config olah/tempa di ReplicatedStorage. Read-only, pendek.
+-- probe.lua v45 -- isi TempaConfig.Resep + Produk yang papan/asah. Read-only, pendek.
 local RS = game:GetService("ReplicatedStorage")
+local mod = require(RS:WaitForChild("TempaConfig"))
 
-for _, d in ipairs(RS:GetDescendants()) do
-	if d:IsA("ModuleScript") then
-		local n = d.Name:lower()
-		if n:find("olah", 1, true) or n:find("tempa", 1, true) or n:find("resep", 1, true)
-			or n:find("craft", 1, true) or n:find("papan", 1, true) then
-			print("[probe] modul:", d:GetFullName())
-			local ok, mod = pcall(require, d)
-			if ok and type(mod) == "table" then
-				for k, v in pairs(mod) do
-					print("[probe]   ", tostring(k), "=", type(v) == "table" and "{...}" or tostring(v))
-				end
-			else
-				print("[probe]    require gagal / bukan tabel:", tostring(mod))
-			end
+local function dump(label, t, depth)
+	if type(t) ~= "table" then
+		print("[probe]", label, "=", tostring(t))
+		return
+	end
+	for k, v in pairs(t) do
+		if type(v) == "table" and depth < 2 then
+			dump(label .. "." .. tostring(k), v, depth + 1)
+		elseif type(v) ~= "function" then
+			print("[probe]", label .. "." .. tostring(k), "=", tostring(v))
 		end
 	end
 end
 
-local gc = RS:FindFirstChild("GameConfig")
-if gc then
-	local ok, cfg = pcall(require, gc)
-	if ok and type(cfg) == "table" then
-		for k, v in pairs(cfg) do
-			local n = tostring(k):lower()
-			if n:find("olah", 1, true) or n:find("tempa", 1, true) or n:find("resep", 1, true) then
-				print("[probe] GameConfig kunci:", tostring(k), "=", type(v))
-				if type(v) == "table" then
-					for k2, v2 in pairs(v) do
-						print("[probe]   ", tostring(k2), "=", type(v2) == "table" and "{...}" or tostring(v2))
+for _, key in ipairs({ "Resep", "Produk", "Stasiun" }) do
+	local t = mod[key]
+	print("[probe] ===", key, type(t))
+	if type(t) == "table" then
+		for k, v in pairs(t) do
+			local s = tostring(k):lower()
+			local hit = s:find("papan", 1, true) or s:find("asah", 1, true)
+			if not hit and type(v) == "table" then
+				for k2, v2 in pairs(v) do
+					local s2 = (tostring(k2) .. "=" .. tostring(v2)):lower()
+					if s2:find("papan", 1, true) or s2:find("asah", 1, true) then
+						hit = true
+						break
 					end
 				end
+			end
+			if hit then
+				dump(key .. "." .. tostring(k), v, 1)
 			end
 		end
 	end
