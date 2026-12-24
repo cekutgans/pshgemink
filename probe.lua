@@ -1,55 +1,51 @@
--- probe.lua v47 -- remote tempa + isi TempaConfig.Stasiun. Read-only, pendek.
+-- probe.lua v48 -- recorder TempaAksi: catat olah papan/batu manual. Pass-through.
 local RS = game:GetService("ReplicatedStorage")
+local remote
 
 local reg = RS:FindFirstChild("RemoteRegistry")
 if reg then
 	local ok, mod = pcall(require, reg)
 	if ok and type(mod) == "table" then
-		local names = {}
-		local function collect(t)
-			for k, v in pairs(t) do
-				if typeof(v) == "Instance" then
-					names[tostring(k)] = v.ClassName
-				end
-			end
-		end
-		collect(mod)
 		local getter = mod.get or mod.cari
-		if getter and getupvalues then
-			local ok2, ups = pcall(getupvalues, getter)
-			if ok2 and ups then
-				for _, up in ipairs(ups) do
-					if type(up) == "table" then
-						collect(up)
-					end
-				end
+		if getter then
+			local ok2, r = pcall(getter, "TempaAksi")
+			if ok2 and typeof(r) == "Instance" then
+				remote = r
 			end
 		end
-		local hits = {}
-		for name, class in pairs(names) do
-			local n = name:lower()
-			if n:find("tempa", 1, true) or n:find("olah", 1, true) or n:find("meja", 1, true) then
-				hits[#hits + 1] = name .. " (" .. class .. ")"
-			end
-		end
-		table.sort(hits)
-		print("[probe] remote:", table.concat(hits, ", "))
 	end
 end
 
-local cfg = require(RS:WaitForChild("TempaConfig"))
-local function dump(label, t, depth)
-	if type(t) ~= "table" then
-		print("[probe]", label, "=", tostring(t))
-		return
-	end
-	for k, v in pairs(t) do
-		if type(v) == "table" and depth < 2 then
-			dump(label .. "." .. tostring(k), v, depth + 1)
-		elseif type(v) ~= "function" then
-			print("[probe]", label .. "." .. tostring(k), "=", tostring(v))
-		end
-	end
+if not remote then
+	print("[probe] Remote TempaAksi tidak ketemu.")
+	return
 end
-dump("Stasiun", cfg.Stasiun, 0)
-print("[probe] selesai.")
+
+print("[probe] TempaAksi:", remote:GetFullName())
+print("[probe] Recorder aktif. Sekarang olah papan kayu manual, lalu batu asah manual.")
+
+local oldNamecall
+oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+	local method = getnamecallmethod()
+	if self == remote and method == "InvokeServer" then
+		local args = { ... }
+		local parts = {}
+		for i, a in ipairs(args) do
+			parts[i] = typeof(a) .. ":" .. tostring(a)
+		end
+		local result = oldNamecall(self, ...)
+		local rparts = {}
+		if type(result) == "table" then
+			for k, v in pairs(result) do
+				if type(v) ~= "table" then
+					rparts[#rparts + 1] = tostring(k) .. "=" .. tostring(v)
+				end
+			end
+		end
+		print("[probe] TempaAksi args:", table.concat(parts, ", "), "| hasil:", table.concat(rparts, ", "))
+		return result
+	end
+	return oldNamecall(self, ...)
+end)
+
+print("[probe] Selesai pasang recorder. Habis olah, screenshot, lalu rejoin biar recorder bersih.")
