@@ -66,27 +66,27 @@ end)) do
         local _ws=tonumber(getgenv().PH_WalkSpeed) or 22
         for _,_p in ipairs(_flyBtns) do
             local _on=(_fs==_p.v)
-            _p.b.BackgroundColor3=_on and _hJ.accent or _hJ.on
+            _p.b.BackgroundColor3=_on and _hJ.accent or _hJ.select
             _p.b.TextColor3=_on and _hJ.dark or _hJ.text
         end
         for _,_p in ipairs(_wlkBtns) do
             local _on=(_ws==_p.v)
-            _p.b.BackgroundColor3=_on and _hJ.accent or _hJ.on
+            _p.b.BackgroundColor3=_on and _hJ.accent or _hJ.select
             _p.b.TextColor3=_on and _hJ.dark or _hJ.text
         end
     end
     for _idx,_it in ipairs(_flyPre) do
-        local _btn=_mkBtn((_idx-1)*41,30,38,_it.t,_hJ.on,function() getgenv().PH_FlySpeed=_it.v _refreshSpd() end)
+        local _btn=_mkBtn((_idx-1)*41,30,38,_it.t,_hJ.select,function() getgenv().PH_FlySpeed=_it.v _refreshSpd() end)
         table.insert(_flyBtns,{b=_btn,v=_it.v})
     end
-    _mkBtn(126,30,26,"-",_hJ.on,function() getgenv().PH_FlySpeed=math.max(20,(tonumber(getgenv().PH_FlySpeed) or 80)-10) _refreshSpd() end)
-    _mkBtn(155,30,26,"+",_hJ.on,function() getgenv().PH_FlySpeed=math.min(320,(tonumber(getgenv().PH_FlySpeed) or 80)+10) _refreshSpd() end)
+    _mkBtn(126,30,26,"-",_hJ.select,function() getgenv().PH_FlySpeed=math.max(20,(tonumber(getgenv().PH_FlySpeed) or 80)-10) _refreshSpd() end)
+    _mkBtn(155,30,26,"+",_hJ.select,function() getgenv().PH_FlySpeed=math.min(320,(tonumber(getgenv().PH_FlySpeed) or 80)+10) _refreshSpd() end)
     for _idx,_it in ipairs(_wlkPre) do
-        local _btn=_mkBtn((_idx-1)*41,58,38,_it.t,_hJ.on,function() getgenv().PH_WalkSpeed=_it.v _refreshSpd() end)
+        local _btn=_mkBtn((_idx-1)*41,58,38,_it.t,_hJ.select,function() getgenv().PH_WalkSpeed=_it.v _refreshSpd() end)
         table.insert(_wlkBtns,{b=_btn,v=_it.v})
     end
-    _mkBtn(126,58,26,"-",_hJ.on,function() getgenv().PH_WalkSpeed=math.max(16,(tonumber(getgenv().PH_WalkSpeed) or 22)-2) _refreshSpd() end)
-    _mkBtn(155,58,26,"+",_hJ.on,function() getgenv().PH_WalkSpeed=math.min(60,(tonumber(getgenv().PH_WalkSpeed) or 22)+2) _refreshSpd() end)
+    _mkBtn(126,58,26,"-",_hJ.select,function() getgenv().PH_WalkSpeed=math.max(16,(tonumber(getgenv().PH_WalkSpeed) or 22)-2) _refreshSpd() end)
+    _mkBtn(155,58,26,"+",_hJ.select,function() getgenv().PH_WalkSpeed=math.min(60,(tonumber(getgenv().PH_WalkSpeed) or 22)+2) _refreshSpd() end)
     _refreshSpd()
 
     _in(_spdCard,"HANYA JALAN KAKI",UDim2.new(0,116,0,24),UDim2.new(0,12,0,86),_hJ.sub,Enum.Font.GothamBold,10)
